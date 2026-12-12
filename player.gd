@@ -48,7 +48,9 @@ func _physics_process(delta: float) -> void:
 			move_and_slide()
 			if not is_landing:
 				is_landing = true
-				await get_tree().create_timer(0.18).timeout
+				get_parent().shake_screen(11.0, 0.24)
+				spawn_land_dust()
+				await get_tree().create_timer(0.45).timeout
 				is_intro = false
 				get_parent().start_game()
 		else:
@@ -135,7 +137,41 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.x = move_toward(velocity.x, 0, target_speed)
 			anim.play("Idle" + skin_suffix)
-		
 	move_and_slide()
+func spawn_land_dust() -> void:
+	var img = Image.create(3, 3, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	var tex = ImageTexture.create_from_image(img)
+	
+	var col: CollisionShape2D = $CollisionShape2D
+	var feet_pos = col.global_position
+	if col.shape is RectangleShape2D:
+		feet_pos.y += (col.shape.size.y * 0.5) * col.global_scale.y
+	elif col.shape is CapsuleShape2D:
+		feet_pos.y += (col.shape.height * 0.5) * col.global_scale.y
+	for dir_x in [-1.0, 1.0]:
+		var dust = CPUParticles2D.new()
+		dust.texture = tex
+		dust.global_position = feet_pos + Vector2(dir_x * 10.0, -2.0)
+		dust.z_index = 15
+		dust.emitting = true
+		dust.one_shot = true
+		dust.explosiveness = 0.95
+		dust.amount= 10
+		dust.lifetime = 0.35
+		dust.direction = Vector2(dir_x, -0.35).normalized()
+		dust.spread = 22.0
+		dust.initial_velocity_min = 45.0
+		dust.initial_velocity_max = 125.0
+		dust.damping_min = 90.0
+		dust.damping_max = 140.0
+		dust.gravity = Vector2(0, 520)
+		dust.scale_amount_min = 0.8
+		dust.scale_amount_max = 1.4
+		dust.color = Color(0.56, 0.43, 0.30, 0.92)
+		get_parent().add_child(dust)
+		get_tree().create_timer(0.6).timeout.connect(dust.queue_free)
+		
+	
 	  
 			

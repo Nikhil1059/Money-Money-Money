@@ -30,7 +30,7 @@ const SKINS := [
 	{"name": "Robot", "suffix": "_Robot", "cost": 120},
 	{"name": "Zombie", "suffix": "_Zombie", "cost": 210}
 ]
-var unlocked_skins: Array = [0]
+var unlocked_skins: Array = [0, 1]
 var equipped_skin: int = 0
 var viewed_skin: int = 0
 
@@ -167,6 +167,9 @@ func spawn_floating_text(world_pos: Vector2, amount: int) -> void:
 	lbl.text = "+$" + str(amount)
 	lbl.z_index = 20
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if amount > 1:
+		shake_screen(4.5, 0.15)
+		flash_screen(Color(1.0, 0.85, 0.2, 0.22), 0.26)
 	
 	var custom_font = $LossLabel.get_theme_font("font")
 	if custom_font:
@@ -203,6 +206,8 @@ func lose_heart() -> void:
 		if not game_active or hearts <= 0:
 			return
 		hearts -= 1
+		shake_screen(9.0, 0.25)
+		flash_screen(Color(0.95, 0.12, 0.12, 0.28), 0.32)
 		var heart_node = $HeartsContainer.get_child(hearts)
 		heart_node.pivot_offset = heart_node.size / 2.0
 		
@@ -264,6 +269,8 @@ func on_thief_steal() -> void:
 		return
 	var stolen = min(score, max(3, int(score * 0.5)))
 	score -= stolen
+	shake_screen(6.5, 0.18)
+	flash_screen(Color(1.0, 0.45, 0.1, 0.18), 0.22)
 	$MoneyHUD/ScoreColumn/Score.text = str(score)+ "$"
 	
 	$LossLabel.text = "-$" + str(stolen)
@@ -296,7 +303,8 @@ func load_game() -> void:
 		speed_level = cfg.get_value("upgrades", "speed_level", 1)
 		magnet_level = cfg.get_value("upgrades", "magnet_level", 0)
 		heart_level = cfg.get_value("upgrades", "heart_level", 0)
-		unlocked_skins = cfg.get_value("skins","unlocked_skins", [0])
+		unlocked_skins = cfg.get_value("skins","unlocked_skins", [0, 1])
+		if not (1 in unlocked_skins): unlocked_skins.append(1)
 		equipped_skin = cfg.get_value("skins", "equipped_skin", 0)
 		
 	if debug_start_money > 0:
@@ -384,6 +392,7 @@ func _on_settings_button_pressed() -> void:
 	$StartScreen/VBoxContainer.visible = false
 	$StartScreen/CornerButtons.visible = false
 	$ShopLayer/BankPill/MenuBankHud.visible = false
+	$ShopLayer/BankPill.visible = false
 	open_panel_from_button($ShopLayer/SettingsPanel, $StartScreen/CornerButtons/SettingsButton)
 	
 func _on_close_settings_button_pressed() -> void:
@@ -391,6 +400,7 @@ func _on_close_settings_button_pressed() -> void:
 	$StartScreen/VBoxContainer.visible = true
 	$StartScreen/CornerButtons.visible = true
 	$ShopLayer/BankPill/MenuBankHud.visible = true
+	$ShopLayer/BankPill.visible = true
 	
 func _on_shop_button_pressed() -> void:
 	$StartScreen/VBoxContainer.visible = false
@@ -482,6 +492,22 @@ func _on_skin_action_pressed() -> void:
 func _on_mute_toggle_button_toggled(toggled_on: bool) -> void:
 	%MuteToggleButton.text = "ON" if toggled_on else "OFF"
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), toggled_on)
+	
+func shake_screen(intensity: float = 8.0, duration: float = 0.22) -> void:
+	var cam: Camera2D = $Camera2D
+	var steps = int(duration / 0.03)
+	var tween = create_tween()
+	for i in range(steps):
+		var decay = 1.0 - (float(i) / steps)
+		var offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * intensity * decay
+		tween.tween_property(cam, "offset", offset, 0.03)
+	tween.tween_property(cam, "offset", Vector2.ZERO, 0.03)
+	
+func flash_screen(flash_color: Color, duration: float = 0.28) -> void:
+	var flash: ColorRect = $ShopLayer/ScreenFlash
+	flash.color = flash_color
+	var tween = create_tween()
+	tween.tween_property(flash, "color:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	
 		
 	

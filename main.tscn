@@ -1203,6 +1203,15 @@ text = "CONTINUE"
 [node name="ShopLayer" type="CanvasLayer" parent="." unique_id=66325318]
 layer = 2
 
+[node name="ScreenFlash" type="ColorRect" parent="ShopLayer" unique_id=998520111]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.003921569, 0, 0, 0)
+
 [node name="SettingsPanel" type="PanelContainer" parent="ShopLayer" unique_id=875876307]
 anchors_preset = 15
 anchor_right = 1.0
@@ -1326,7 +1335,7 @@ layout_mode = 2
 
 [node name="SpeedRow" type="HBoxContainer" parent="ShopLayer/ShopPanel/CenterContainer/ShopList" unique_id=685331012]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 4
 
 [node name="SpeedInfoButton" type="Button" parent="ShopLayer/ShopPanel/CenterContainer/ShopList/SpeedRow" unique_id=47781019]
 custom_minimum_size = Vector2(22, 22)
@@ -1635,6 +1644,9 @@ text = "$1.2k"
 horizontal_alignment = 2
 vertical_alignment = 1
 metadata/_edit_use_anchors_ = true
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=2038934792]
+anchor_mode = 0
 
 [connection signal="timeout" from="Timer" to="." method="_on_timer_timeout"]
 [connection signal="pressed" from="StartScreen/CornerButtons/ShopButton" to="." method="_on_shop_button_pressed"]
