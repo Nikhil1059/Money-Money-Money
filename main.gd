@@ -36,6 +36,9 @@ var unlocked_skins: Array = [0, 1]
 var equipped_skin: int = 0
 var viewed_skin: int = 0
 
+var hazard_scene = preload("res://hazard.tscn")
+var hazard_timer: float = 8.0
+
 
 func _ready() -> void:
 	$MoneyHUD/WalletMargin/WalletIcon.pivot_offset = $MoneyHUD/WalletMargin/WalletIcon.size / 2.0
@@ -110,6 +113,7 @@ func start_game() -> void:
 	_on_timer_timeout()
 	$Timer.start()
 	$Player.speed_multiplayer = 1.0 + ((speed_level -1) * 0.10)
+	hazard_timer = randf_range(5.0, 8.0)
 
 func _process(delta: float) -> void:
 	
@@ -131,6 +135,10 @@ func _process(delta: float) -> void:
 		thief_timer = randf_range(15.0, 30.0)
 		spawn_thief()
 	
+	hazard_timer -= delta
+	if hazard_timer <= 0.0:
+		hazard_timer = max(2.8, randf_range(5.5, 8.5) - (score * 0.04))
+		spawn_hazard()
 
 	
 func _on_timer_timeout() -> void:
@@ -211,6 +219,7 @@ func _on_start_button_pressed() ->void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	
 func lose_heart() -> void:
+		get_tree().call_group("hazards", "queue_free")
 		if not game_active or hearts <= 0:
 			return
 		hearts -= 1
@@ -240,6 +249,7 @@ func lose_heart() -> void:
 			%BankValueLabel.text = "$" + format_money(bank_money)
 			$GameOverPanel.visible = true
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		
 			
 func _on_menu_button_pressed() -> void:
 	$GameOverPanel.visible = false
@@ -262,6 +272,7 @@ func _on_menu_button_pressed() -> void:
 	$StartScreen.visible = true
 	$ShopLayer/BankPill/MenuBankHud.visible = true
 	$ShopLayer/BankPill.visible = true
+	get_tree().call_group("hazards", "queue_free")
 	
 func spawn_thief() -> void:
 	var thief = thief_scene.instantiate()
@@ -293,6 +304,14 @@ func on_thief_steal() -> void:
 		$LossLabel.visible = false
 		$LossLabel.position.y = start_y
 	)
+	
+func spawn_hazard() -> void:
+	var hazard = hazard_scene.instantiate()
+	var aim_x = clamp($Player.position.x + randf_range(-90.0, 90.0), 80.0, 1072.0)
+	hazard.position = Vector2(aim_x, 36.0)
+	hazard.fall_speed = randf_range(340.0, 420.0)
+	hazard.add_to_group("hazards")
+	add_child(hazard)
 	
 func save_game() -> void:
 	var cfg = ConfigFile.new()

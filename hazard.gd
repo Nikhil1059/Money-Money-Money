@@ -1,0 +1,146 @@
+extends Area2D
+
+var fall_speed: float = 340.0
+var spin_speed: float = 2.6
+var is_telegraphing: bool = true
+
+@onready var main_scene = get_parent()
+
+func _ready() -> void:
+	body_entered.connect(_on_body_entered)
+	position.y = 36.0
+	monitoring = false
+	
+#Warning before it comes
+	var warn = Label.new()
+	warn.text = "!"
+	warn.add_theme_font_size_override("font_size", 32)
+	warn.add_theme_color_override("font_color", Color("#FF3B3B"))
+	warn.add_theme_color_override("font_outline_color", Color.BLACK)
+	warn.add_theme_constant_override("outline_size", 5)
+	warn.position = Vector2(-8, -16)
+	add_child(warn)
+	
+	#continaer for the bomb
+	var bomb_visual = Node2D.new()
+	bomb_visual.visible= false
+	add_child(bomb_visual)
+	
+	# making the bomb
+	var outline = Polygon2D.new()
+	outline.polygon = make_circle(18.5, 16)
+	outline.color = Color(0.06, 0.07, 0.09)
+	bomb_visual.add_child(outline)
+	
+	var sphere = Polygon2D.new()
+	sphere.polygon = make_circle(16.0, 16)
+	sphere.color = Color(0.18, 0.20, 0.25)
+	bomb_visual.add_child(sphere)
+	
+	var shine = Polygon2D.new()
+	shine.polygon = PackedVector2Array([
+		Vector2(-10, -7), Vector2(-5,-12),
+		Vector2(-2, -9), Vector2(-7, -4)
+	])
+	shine.color = Color(0.55, 0.60, 0.70, 0.85)
+	bomb_visual.add_child(shine)
+	
+	var cap = Polygon2D.new()
+	cap.polygon = PackedVector2Array([
+		Vector2(-5, -19), Vector2(5, -19),
+		Vector2(6, -14), Vector2(-6, -14)
+	])
+	cap.color = Color(0.32, 0.35, 0.42)
+	bomb_visual.add_child(cap)
+	
+	var fuse = Polygon2D.new()
+	fuse.polygon = PackedVector2Array([
+		Vector2(-1.5, -19), Vector2(1.5, -19),
+		Vector2(6,-26), Vector2(3, -27)
+	])
+	fuse.color = Color(0.82, 0.68, 0.42)
+	bomb_visual.add_child(fuse)
+	
+	var spark = Polygon2D.new()
+	spark.polygon = PackedVector2Array([
+		Vector2(5, -32), Vector2(7, -28),
+		Vector2(11, -27), Vector2(7, -25),
+		Vector2(6, -21), Vector2(4, -25),
+		Vector2(0, -26), Vector2(4, -28)
+	])
+	spark.color = Color(1.0, 0.78, 0.15)
+	bomb_visual.add_child(spark)
+	
+	var spark_tween = create_tween().set_loops()
+	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.35, 0.1, 1.0), 0.1)
+	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.95, 0.4, 1.0), 0.1)
+	
+	var tween = create_tween().set_loops(3)
+	tween.tween_property(warn, "scale", Vector2(1.3, 1.3), 0.12)
+	tween.tween_property(warn, "scale", Vector2(0.9, 0.9), 0.12)
+	await tween.finished
+	
+	warn.queue_free()
+	bomb_visual.visible = true
+	monitoring = true
+	is_telegraphing = false
+
+func _process(delta: float) -> void:
+	if is_telegraphing:
+		return
+	position.y += fall_speed * delta
+	rotation += spin_speed * delta
+	if position.y > 700:
+		queue_free()
+		
+func _on_body_entered(body: Node2D) -> void:
+	if is_telegraphing:
+		return
+	if body.name == "Player" and main_scene.game_active:
+		monitoring = false
+		spawn_boom_puff(Color(1.0, 0.42, 0.12, 0.95))
+		main_scene.lose_heart()
+		queue_free()
+	elif body.name == "Ground":
+		monitoring = false
+		spawn_boom_puff(Color(0.35, 0.35, 0.38, 0.85))
+		#dust when it slams on the floor whoaaahh
+		if main_scene.has_method("shake_screen"):
+			main_scene.shake_screen(4.0, 0.14)
+		queue_free()
+		
+func make_circle(radius: float, points:int) -> PackedVector2Array:
+	var pts = PackedVector2Array()
+	for i in range(points):
+		var angle = (TAU / points) * i
+		pts.append(Vector2(cos(angle), sin(angle)) * radius)
+	return pts
+	
+func spawn_boom_puff(puff_color: Color) -> void:
+	var img = Image.create(5, 5, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	var tex = ImageTexture.create_from_image(img)
+	
+	var boom = CPUParticles2D.new()
+	boom.texture = tex
+	boom.global_position = global_position
+	boom.z_index = 25
+	boom.emitting = true
+	boom.one_shot = true
+	boom.explosiveness = 1.0
+	boom.amount = 18
+	boom.lifetime = 0.35
+	boom.spread = 180.0
+	boom.initial_velocity_min = 70.0
+	boom.initial_velocity_max = 180.0
+	boom.damping_min = 120.0
+	boom.damping_max = 200.0
+	boom.gravity = Vector2(0, 120)
+	boom.scale_amount_min = 0.9
+	boom.scale_amount_max = 1.6
+	boom.color = puff_color
+	get_parent().add_child(boom)
+	get_tree().create_timer(0.5).timeout.connect(boom.queue_free)
+	
+		
+	
