@@ -38,6 +38,8 @@ var viewed_skin: int = 0
 
 var hazard_scene = preload("res://hazard.tscn")
 var hazard_timer: float = 8.0
+var run_time: float = 0.0
+var gold_active_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -97,6 +99,11 @@ func _ready() -> void:
 	load_game()
 
 func start_game() -> void:
+	run_time = 0.0
+	gold_active_timer = 0.0
+	rush_timer = randf_range(5.5, 7.5)
+	hazard_timer = randf_range(9.0, 11.5)
+	thief_timer = randf_range(18.0, 22.0)
 	game_active = true
 	score = 0
 	max_hearts = min(3 + heart_level, $HeartsContainer.get_child_count())
@@ -105,7 +112,6 @@ func start_game() -> void:
 		var h = $HeartsContainer.get_child(i)
 		h.visible = i < max_hearts
 		h.texture = tex_heart_full
-	thief_timer = randf_range(6.0, 10.0)
 	$MoneyHUD/ScoreColumn/Score.text = "0$"
 	$MoneyHUD/WalletMargin/WalletIcon.visible = true
 	$MoneyHUD/ScoreColumn/Score.visible = true
@@ -113,7 +119,6 @@ func start_game() -> void:
 	_on_timer_timeout()
 	$Timer.start()
 	$Player.speed_multiplayer = 1.0 + ((speed_level -1) * 0.10)
-	hazard_timer = randf_range(5.0, 8.0)
 
 func _process(delta: float) -> void:
 	
@@ -129,39 +134,49 @@ func _process(delta: float) -> void:
 	
 	if not game_active:
 		return
+	run_time += delta
 	rush_timer -= delta
-	thief_timer -= delta
-	if thief_timer <= 0.0:
-		thief_timer = randf_range(15.0, 30.0)
-		spawn_thief()
-	
-	hazard_timer -= delta
-	if hazard_timer <= 0.0:
-		hazard_timer = max(2.8, randf_range(5.5, 8.5) - (score * 0.04))
-		spawn_hazard()
-
+	if gold_active_timer > 0.0:
+		gold_active_timer -= delta
+		
+	if run_time >= 8.0:
+		hazard_timer -= delta
+		if hazard_timer <= 0.0:
+			if gold_active_timer > 0.0:
+				hazard_timer = 1.6
+			else:
+				hazard_timer = max(3.8, randf_range(5.2, 7.0) - (score * 0.025))
+				spawn_hazard()
+				
+	if run_time >= 18.0:
+		thief_timer -= delta
+		if thief_timer <= 0.0:
+			thief_timer = randf_range(18.0, 24.0)
+			spawn_thief()
+		
+		
 	
 func _on_timer_timeout() -> void:
 	var taiyaki = taiyaki_scene.instantiate()
 	var spawn_x: float
 	
 	if rush_timer <= 0.0:
-		rush_timer = randf_range(9.0, 11.5)
-		if last_spawn_x < 576.0:
-			spawn_x = randf_range(820.0, 980.0)
-		else:
-			spawn_x = randf_range(170.0, 330.0)
+		rush_timer = randf_range(8.0, 10)
+		gold_active_timer = 2.4
+		var gold_dir = 1.0 if last_spawn_x < 576.0 else -1.0
+		spawn_x = clamp(last_spawn_x + (randf_range(240.0, 380.0) * gold_dir), 110.0, 1042.0)
 		taiyaki.make_gold_bar()
+		$Timer.start($Timer.wait_time + 0.55)
 	else:
 		var direction_sign = 1.0 if randf() > 0.5 else -1.0
-		var min_dist = min(310.0, 180.0 + (score * 4.0))
-		var max_dist = min(520.0, 360.0 + (score * 5.0))
+		var min_dist = min(240.0, 150.0 + (score * 3.0))
+		var max_dist = min(390.0, 280.0 + (score * 4.0))
 		var offset = randf_range(min_dist, max_dist) * direction_sign
 		
-		if last_spawn_x + offset > 1072.0 or last_spawn_x + offset < 80.0:
+		if last_spawn_x + offset > 1052.0 or last_spawn_x + offset < 100.0:
 			offset = -offset
-		spawn_x = clamp(last_spawn_x + offset, 80.0, 1072.0)
-			
+		spawn_x = clamp(last_spawn_x + offset, 100.0, 1052.0)
+		
 	last_spawn_x = spawn_x
 	taiyaki.position = Vector2(spawn_x, -50)
 	taiyaki.add_to_group("active_bills")
@@ -219,7 +234,6 @@ func _on_start_button_pressed() ->void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	
 func lose_heart() -> void:
-		get_tree().call_group("hazards", "queue_free")
 		if not game_active or hearts <= 0:
 			return
 		hearts -= 1
@@ -249,6 +263,7 @@ func lose_heart() -> void:
 			%BankValueLabel.text = "$" + format_money(bank_money)
 			$GameOverPanel.visible = true
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			get_tree().call_group("hazards", "queue_free")
 		
 			
 func _on_menu_button_pressed() -> void:
@@ -307,9 +322,14 @@ func on_thief_steal() -> void:
 	
 func spawn_hazard() -> void:
 	var hazard = hazard_scene.instantiate()
-	var aim_x = clamp($Player.position.x + randf_range(-90.0, 90.0), 80.0, 1072.0)
-	hazard.position = Vector2(aim_x, 36.0)
-	hazard.fall_speed = randf_range(340.0, 420.0)
+	var aim_x = clamp($Player.position.x + randf_range(-70.0, 70.0), 100.0, 1052.0)
+	if abs(aim_x - last_spawn_x) < 190.0:
+		if last_spawn_x < 576.0:
+			aim_x = clamp(last_spawn_x + randf_range(210.0, 320.0), 100.0, 1052.0)
+		else:
+			aim_x = clamp(last_spawn_x - randf_range(210.0, 32.0), 100.0, 1052.0)
+	hazard.position = Vector2(aim_x, 82.0)
+	hazard.fall_speed = randf_range(330.0, 390.0)
 	hazard.add_to_group("hazards")
 	add_child(hazard)
 	

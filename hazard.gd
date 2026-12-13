@@ -8,18 +8,46 @@ var is_telegraphing: bool = true
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
-	position.y = 36.0
+	position.y = 82.0
 	monitoring = false
 	
-#Warning before it comes
+	var warn_group= Node2D.new()
+	add_child(warn_group)
+	
+	var badge_outline = Polygon2D.new()
+	badge_outline.polygon = PackedVector2Array([
+		Vector2(0, -26), Vector2(24, 0),
+		Vector2(0, 26), Vector2(-24, 0) 
+	])
+	badge_outline.color = Color(0.08, 0.08, 0.10)
+	warn_group.add_child(badge_outline)
+	
+	var badge_fill = Polygon2D.new()
+	badge_fill.polygon = PackedVector2Array([
+		Vector2(0, -21), Vector2(19, 0),
+		Vector2(0, 21), Vector2(-19, 0)
+	])
+	badge_fill.color = Color("#FFD43B")
+	warn_group.add_child(badge_fill)
+	
+	var arrow = Polygon2D.new()
+	arrow.polygon = PackedVector2Array([
+		Vector2(-10, 30), Vector2(10, 30), Vector2(0, 40)
+	])
+	arrow.color = Color("#FF3B3B")
+	warn_group.add_child(arrow)
+	
 	var warn = Label.new()
 	warn.text = "!"
-	warn.add_theme_font_size_override("font_size", 32)
-	warn.add_theme_color_override("font_color", Color("#FF3B3B"))
+	var custom_font = main_scene.get_node("LossLabel").get_theme_font("font")
+	if custom_font:
+		warn.add_theme_font_override("font", custom_font)
+	warn.add_theme_font_size_override("font_size", 28)
+	warn.add_theme_color_override("font_color", Color("#E01E1E"))
 	warn.add_theme_color_override("font_outline_color", Color.BLACK)
-	warn.add_theme_constant_override("outline_size", 5)
-	warn.position = Vector2(-8, -16)
-	add_child(warn)
+	warn.add_theme_constant_override("outline_size", 4)
+	warn.position = Vector2(-6, -19)
+	warn_group.add_child(warn)
 	
 	#continaer for the bomb
 	var bomb_visual = Node2D.new()
@@ -76,11 +104,11 @@ func _ready() -> void:
 	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.95, 0.4, 1.0), 0.1)
 	
 	var tween = create_tween().set_loops(3)
-	tween.tween_property(warn, "scale", Vector2(1.3, 1.3), 0.12)
-	tween.tween_property(warn, "scale", Vector2(0.9, 0.9), 0.12)
+	tween.tween_property(warn_group, "scale", Vector2(1.25, 1.25), 0.12)
+	tween.tween_property(warn_group, "scale", Vector2(0.92, 0.92), 0.12)
 	await tween.finished
 	
-	warn.queue_free()
+	warn_group.queue_free()
 	bomb_visual.visible = true
 	monitoring = true
 	is_telegraphing = false
@@ -135,7 +163,7 @@ func spawn_boom_puff(puff_color: Color) -> void:
 	boom.initial_velocity_max = 180.0
 	boom.damping_min = 120.0
 	boom.damping_max = 200.0
-	boom.gravity = Vector2(0, 120)
+	boom.gravity = Vector2(0, 120)	
 	boom.scale_amount_min = 0.9
 	boom.scale_amount_max = 1.6
 	boom.color = puff_color
