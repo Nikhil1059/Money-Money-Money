@@ -41,6 +41,9 @@ var hazard_timer: float = 8.0
 var run_time: float = 0.0
 var gold_active_timer: float = 0.0
 
+var menu_bgm_stream = preload("res://Audio/Menu_bgm.wav")
+var game_bgm_stream = preload("res://Audio/Game_bgm.wav")
+
 
 func _ready() -> void:
 	$MoneyHUD/WalletMargin/WalletIcon.pivot_offset = $MoneyHUD/WalletMargin/WalletIcon.size / 2.0

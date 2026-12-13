@@ -46,7 +46,10 @@ func _ready() -> void:
 	warn.add_theme_color_override("font_color", Color("#E01E1E"))
 	warn.add_theme_color_override("font_outline_color", Color.BLACK)
 	warn.add_theme_constant_override("outline_size", 4)
-	warn.position = Vector2(-6, -19)
+	warn.size = Vector2(40, 40)
+	warn.position = Vector2(-20, -20)
+	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warn.vertical_alignment= VERTICAL_ALIGNMENT_CENTER
 	warn_group.add_child(warn)
 	
 	#continaer for the bomb
