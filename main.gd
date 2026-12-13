@@ -7,6 +7,8 @@ var thief_timer: float = 0.0
 var last_spawn_x: float = 576.0
 var rush_timer: float = 10.0
 var intro_bill_timer: float = 0.0
+var cursor_arrow: ImageTexture
+var cursor_click: ImageTexture
 
 var tex_heart_sheet = preload("res://UI/WH0Mou.png")
 var tex_heart_full:= AtlasTexture.new()
@@ -65,6 +67,11 @@ func _ready() -> void:
 	skin_row.get_node("PrevSkinBtn").pressed.connect(_on_prev_skin_pressed)
 	skin_row.get_node("NextSkinBtn").pressed.connect(_on_next_skin_pressed)
 	skin_row.get_node("SkinActionBtn").pressed.connect(_on_skin_action_pressed)
+	
+	cursor_arrow = make_cursor_tex("res://UI/light/pointer.png", 32)
+	cursor_click = make_cursor_tex("res://UI/light/click.png", 32)
+	Input.set_custom_mouse_cursor(cursor_arrow, Input.CURSOR_ARROW, Vector2(4, 4))
+	Input.set_custom_mouse_cursor(cursor_arrow, Input.CURSOR_POINTING_HAND, Vector2(4, 4))
 	
 	$ShopLayer/BankPill/MenuBankHud.visible = true
 	await get_tree().process_frame
@@ -201,6 +208,7 @@ func _on_start_button_pressed() ->void:
 	$Player.has_started = true
 	$ShopLayer/BankPill/MenuBankHud.visible = false
 	$ShopLayer/BankPill.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	
 func lose_heart() -> void:
 		if not game_active or hearts <= 0:
@@ -231,6 +239,7 @@ func lose_heart() -> void:
 			%CollectedValueLabel.text = "$" + str(score)
 			%BankValueLabel.text = "$" + format_money(bank_money)
 			$GameOverPanel.visible = true
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			
 func _on_menu_button_pressed() -> void:
 	$GameOverPanel.visible = false
@@ -255,7 +264,6 @@ func _on_menu_button_pressed() -> void:
 	$ShopLayer/BankPill.visible = true
 	
 func spawn_thief() -> void:
-	print("spawning thif")
 	var thief = thief_scene.instantiate()
 	var from_left = randf() > 0.5	
 	thief.direction = 1.0 if from_left else -1.0
@@ -509,8 +517,19 @@ func flash_screen(flash_color: Color, duration: float = 0.28) -> void:
 	var tween = create_tween()
 	tween.tween_property(flash, "color:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	
-		
+func make_cursor_tex(path: String, target_size: int = 32) -> ImageTexture:
+	var img: Image = load(path).get_image()
+	img.resize(target_size, target_size, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(img)
 	
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		Input.set_custom_mouse_cursor(cursor_click, Input.CURSOR_ARROW, Vector2(4, 4))
+		Input.set_custom_mouse_cursor(cursor_click, Input.CURSOR_POINTING_HAND, Vector2(4, 4))
+		await get_tree().create_timer(0.14).timeout
+		Input.set_custom_mouse_cursor(cursor_arrow, Input.CURSOR_ARROW, Vector2(4, 4))
+		Input.set_custom_mouse_cursor(cursor_arrow, Input.CURSOR_POINTING_HAND, Vector2(4, 4))
+		
 
 	
 			
