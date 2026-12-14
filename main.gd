@@ -41,6 +41,8 @@ var hazard_timer: float = 8.0
 var run_time: float = 0.0
 var gold_active_timer: float = 0.0
 
+var menu_bg_player: AudioStreamPlayer
+var game_bg_player: AudioStreamPlayer
 var menu_bgm_stream = preload("res://Audio/Menu_bgm.wav")
 var game_bgm_stream = preload("res://Audio/Game_bgm.wav")
 
@@ -100,7 +102,19 @@ func _ready() -> void:
 	tex_heart_full.filter_clip = true
 	tex_heart_empty.filter_clip = true
 	load_game()
-
+	
+	menu_bg_player = AudioStreamPlayer.new()
+	menu_bg_player.stream = menu_bgm_stream
+	menu_bg_player.volume_db = -4.0
+	add_child(menu_bg_player)
+	
+	game_bg_player = AudioStreamPlayer.new()
+	game_bg_player.stream = game_bgm_stream
+	game_bg_player.volume_db = -80.0
+	add_child(game_bg_player)
+	
+	menu_bg_player.play()
+	
 func start_game() -> void:
 	run_time = 0.0
 	gold_active_timer = 0.0
@@ -143,18 +157,19 @@ func _process(delta: float) -> void:
 		gold_active_timer -= delta
 		
 	if run_time >= 8.0:
-		hazard_timer -= delta
-		if hazard_timer <= 0.0:
-			if gold_active_timer > 0.0:
-				hazard_timer = 1.6
-			else:
-				hazard_timer = max(3.8, randf_range(5.2, 7.0) - (score * 0.025))
+		if gold_active_timer > 0.0:
+			hazard_timer = max(hazard_timer, 2.2)
+		else:
+			hazard_timer -= delta
+			if hazard_timer <= 0.0:
+				hazard_timer = max(4.5, randf_range(6.8, 9.2) - score * 0.015)
 				spawn_hazard()
+			
 				
 	if run_time >= 18.0:
 		thief_timer -= delta
 		if thief_timer <= 0.0:
-			thief_timer = randf_range(18.0, 24.0)
+			thief_timer = max(12.0, randf_range(18.0, 24.0) - (score * 0.04))
 			spawn_thief()
 		
 		
@@ -162,18 +177,19 @@ func _process(delta: float) -> void:
 func _on_timer_timeout() -> void:
 	var taiyaki = taiyaki_scene.instantiate()
 	var spawn_x: float
+	var speed_scale = clamp(1.0 + (score * 0.0025), 1.0, 1.45)
 	
 	if rush_timer <= 0.0:
 		rush_timer = randf_range(8.0, 10)
-		gold_active_timer = 2.4
+		gold_active_timer = 3.8
 		var gold_dir = 1.0 if last_spawn_x < 576.0 else -1.0
 		spawn_x = clamp(last_spawn_x + (randf_range(240.0, 380.0) * gold_dir), 110.0, 1042.0)
 		taiyaki.make_gold_bar()
 		$Timer.start($Timer.wait_time + 0.55)
 	else:
 		var direction_sign = 1.0 if randf() > 0.5 else -1.0
-		var min_dist = min(240.0, 150.0 + (score * 3.0))
-		var max_dist = min(390.0, 280.0 + (score * 4.0))
+		var min_dist = min(310.0, 150.0 + (score * 1.1))
+		var max_dist = min(490.0, 280.0 + (score * 1.4))
 		var offset = randf_range(min_dist, max_dist) * direction_sign
 		
 		if last_spawn_x + offset > 1052.0 or last_spawn_x + offset < 100.0:
@@ -182,6 +198,10 @@ func _on_timer_timeout() -> void:
 		
 	last_spawn_x = spawn_x
 	taiyaki.position = Vector2(spawn_x, -50)
+	if "speed" in taiyaki:
+		taiyaki.speed *= speed_scale
+	elif "fall_speed" in taiyaki:
+		taiyaki.fall_speed *= speed_scale
 	taiyaki.add_to_group("active_bills")
 	add_child(taiyaki)
 
@@ -193,7 +213,7 @@ func update_score(points: int = 1) -> void:
 	$MoneyHUD/WalletMargin/WalletIcon.scale = Vector2(1.05, 1.05)
 	var tween= create_tween()
 	tween.tween_property($MoneyHUD/WalletMargin/WalletIcon, "scale", Vector2(1, 1), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	$Timer.wait_time = clamp(1.45 - (score * 0.008), 1 , 1.45)
+	$Timer.wait_time = clamp(1.45 - (score * 0.004), 0.78 , 1.45)
 	
 func spawn_floating_text(world_pos: Vector2, amount: int) -> void:
 	var lbl = Label.new()
@@ -236,6 +256,8 @@ func _on_start_button_pressed() ->void:
 	$ShopLayer/BankPill.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	
+	switch_music(true)
+	
 func lose_heart() -> void:
 		if not game_active or hearts <= 0:
 			return
@@ -267,6 +289,7 @@ func lose_heart() -> void:
 			$GameOverPanel.visible = true
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			get_tree().call_group("hazards", "queue_free")
+			switch_music(false)
 		
 			
 func _on_menu_button_pressed() -> void:
@@ -291,6 +314,8 @@ func _on_menu_button_pressed() -> void:
 	$ShopLayer/BankPill/MenuBankHud.visible = true
 	$ShopLayer/BankPill.visible = true
 	get_tree().call_group("hazards", "queue_free")
+	if not menu_bg_player.playing:
+		switch_music(false)
 	
 func spawn_thief() -> void:
 	var thief = thief_scene.instantiate()
@@ -324,14 +349,10 @@ func on_thief_steal() -> void:
 	)
 	
 func spawn_hazard() -> void:
+	if gold_active_timer > 0.0:
+		return
 	var hazard = hazard_scene.instantiate()
-	var aim_x = clamp($Player.position.x + randf_range(-70.0, 70.0), 100.0, 1052.0)
-	if abs(aim_x - last_spawn_x) < 190.0:
-		if last_spawn_x < 576.0:
-			aim_x = clamp(last_spawn_x + randf_range(210.0, 320.0), 100.0, 1052.0)
-		else:
-			aim_x = clamp(last_spawn_x - randf_range(210.0, 32.0), 100.0, 1052.0)
-	hazard.position = Vector2(aim_x, 82.0)
+	hazard.position =Vector2(clamp($Player.position.x, 100.0, 1052.0), 82.0)
 	hazard.fall_speed = randf_range(330.0, 390.0)
 	hazard.add_to_group("hazards")
 	add_child(hazard)
@@ -571,6 +592,17 @@ func _input(event: InputEvent) -> void:
 		await get_tree().create_timer(0.14).timeout
 		Input.set_custom_mouse_cursor(cursor_arrow, Input.CURSOR_ARROW, Vector2(4, 4))
 		Input.set_custom_mouse_cursor(cursor_arrow, Input.CURSOR_POINTING_HAND, Vector2(4, 4))
+		
+func switch_music(to_gameplay: bool) -> void:
+	var fade_in = game_bg_player if to_gameplay else menu_bg_player
+	var fade_out = menu_bg_player if to_gameplay else game_bg_player
+	if not fade_in.playing:
+		fade_in.volume_db = -40.0
+		fade_in.play()
+	var tween = create_tween().set_parallel(true)
+	tween.tween_property(fade_in, "volume_db", -4.0, 0.45)
+	tween.tween_property(fade_out, "volume_db", -45.0, 0.45)
+	tween.chain().tween_callback(fade_out.stop)
 		
 
 	

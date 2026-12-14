@@ -118,7 +118,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if is_telegraphing:
+		var player_node = main_scene.get_node_or_null("Player")
+		if is_instance_valid(player_node):
+			position.x = clamp(player_node.position.x, 100.0, 1052.0)
 		return
+		
 	position.y += fall_speed * delta
 	rotation += spin_speed * delta
 	if position.y > 700:
@@ -128,12 +132,12 @@ func _on_body_entered(body: Node2D) -> void:
 	if is_telegraphing:
 		return
 	if body.name == "Player" and main_scene.game_active:
-		monitoring = false
+		set_deferred("monitoring", false)
 		spawn_boom_puff(Color(1.0, 0.42, 0.12, 0.95))
 		main_scene.lose_heart()
 		queue_free()
 	elif body.name == "Ground":
-		monitoring = false
+		set_deferred("monitoring", false)
 		spawn_boom_puff(Color(0.35, 0.35, 0.38, 0.85))
 		#dust when it slams on the floor whoaaahh
 		if main_scene.has_method("shake_screen"):
