@@ -54,6 +54,7 @@ func _ready() -> void:
 	start_btn.pressed.connect(_on_start_button_pressed)
 	start_btn.button_down.connect(_on_start_button_down)
 	start_btn.button_up.connect(_on_start_button_up)
+	setup_arcade_button_style(start_btn)
 	$GameOverPanel/VBoxContainer/MenuButton.pressed.connect(_on_menu_button_pressed)
 	$Player.visible = false
 	$MoneyHUD/WalletMargin/WalletIcon.visible = false
@@ -239,7 +240,7 @@ func spawn_floating_text(world_pos: Vector2, amount: int) -> void:
 	add_child(lbl)
 	
 	await get_tree().process_frame
-	lbl.pivot_offset =lbl.size / 2.0
+	lbl.pivot_offset = lbl.size / 2.0
 	lbl.scale = Vector2(0.6, 0.6)
 	
 	var tween = create_tween().set_parallel(true)
@@ -248,22 +249,31 @@ func spawn_floating_text(world_pos: Vector2, amount: int) -> void:
 	tween.tween_property(lbl, "modulate:a", 0.0, 0.35).set_delay(0.30)
 	tween.chain().tween_callback(lbl.queue_free)
 		
+func setup_arcade_button_style(btn: Button) -> void:
+	for state_name in ["normal", "hover", "pressed", "focus"]:
+		var sb = btn.get_theme_stylebox(state_name)
+		if sb is StyleBoxFlat:
+			var copy: StyleBoxFlat = sb.duplicate()
+			copy.border_width_bottom = 2 if state_name == "pressed" else 7
+			copy.border_color = copy.bg_color.darkened(0.35)
+			btn.add_theme_stylebox_override(state_name, copy)
+			
 var is_starting_transition: bool = false
 
 func _on_start_button_down() -> void:
 	var btn = $StartScreen/VBoxContainer/StartButton
-	btn.pivot_offset = btn.size / 2.0
-	var tween = create_tween().set_parallel(true)
-	tween.tween_property(btn, "scale", Vector2(0.96, 0.88), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(btn, "modulate", Color(1.15, 1.12, 0.95), 0.06)
+	var sb = btn.get_theme_stylebox("pressed")
+	if sb is StyleBoxFlat:
+		sb.border_width_bottom = 1
+	var tween = create_tween()
+	tween.tween_property(btn, "position:y", btn.position.y + 5.0, 0.05)
 	
 func _on_start_button_up() -> void:
 	if is_starting_transition:
 		return
 	var btn = $StartScreen/VBoxContainer/StartButton
-	var tween = create_tween().set_parallel(true)
-	tween.tween_property(btn, "scale", Vector2.ONE, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(btn, "modulate", Color.WHITE, 0.08)
+	var tween = create_tween()
+	tween.tween_property(btn, "position:y", btn.position.y - 5.0, 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	
 func _on_start_button_pressed() -> void:
 	if is_starting_transition:
@@ -271,14 +281,18 @@ func _on_start_button_pressed() -> void:
 	is_starting_transition = true
 	
 	var btn = $StartScreen/VBoxContainer/StartButton
-	btn.disabled = true
-	btn.pivot_offset = btn.size / 2.0
+	var orig_y = btn.position.y
 	
-	var press_tween = create_tween().set_parallel(true)
-	press_tween.tween_property(btn, "scale", Vector2(1.03, 0.84), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	press_tween.tween_property(btn, "modulate", Color(1.35, 1.25, 0.85), 0.07)
+	var pressed_sb = btn.get_theme_stylebox("pressed")
+	if pressed_sb is StyleBoxFlat:
+		pressed_sb.border_width_bottom = 1
+	btn.add_theme_stylebox_override("normal", pressed_sb)
+	btn.add_theme_stylebox_override("hover", pressed_sb)
+	
+	var press_tween = create_tween()
+	press_tween.tween_property(btn, "position:y", orig_y + 6.0, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await press_tween.finished
-	await get_tree().create_timer(0.07).timeout
+	await get_tree().create_timer(0.12).timeout
 	
 	switch_music(true)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
@@ -299,44 +313,59 @@ func _on_start_button_pressed() -> void:
 	$ShopLayer.add_child(bot_bar)
 	
 	var trim_top = ColorRect.new()
-	trim_top.color = Color("#FFD43B")
-	trim_top.size = Vector2(vp_size.x, 4)
-	trim_top.position = Vector2(0, top_bar.size.y - 4)
+	trim_top.color = Color("FFD43B")
+	trim_top.size = Vector2(vp_size.x, 5)
+	trim_top.position = Vector2(0, top_bar.size.y - 5)
 	top_bar.add_child(trim_top)
 	
 	var trim_bot = ColorRect.new()
 	trim_bot.color = Color("#FFD43B")
-	trim_bot.size = Vector2(vp_size.x, 4)
+	trim_bot.size = Vector2(vp_size.x, 5)
 	trim_bot.position = Vector2(0, 0)
 	bot_bar.add_child(trim_bot)
 	
 	var close_tween = create_tween().set_parallel(true)
-	close_tween.tween_property(top_bar, "position:y", 0.0, 0.17).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	close_tween.tween_property(bot_bar, "position:y", vp_size.y * 0.48, 0.17).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	close_tween.tween_property(top_bar, "position:y", 0.0, 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	close_tween.tween_property(bot_bar, "position:y", vp_size.y * 0.48, 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	await close_tween.finished
+	
+	shake_screen(12.0, 0.24)
+	var seam_spark = ColorRect.new()
+	seam_spark.color = Color(1.0, 0.92, 0.55, 0.95)
+	seam_spark.size = Vector2(vp_size.x, 10)
+	seam_spark.position = Vector2(0, (vp_size.y * 0.5) - 5.0)
+	seam_spark.z_index = 51
+	$ShopLayer.add_child(seam_spark)
+	var spark_tween = create_tween()
+	spark_tween.tween_property(seam_spark, "modulate:a", 0.0, 0.18)
+	spark_tween.tween_callback(seam_spark.queue_free)
 	
 	get_tree().set_group("demo_bills", "monitoring", false)
 	get_tree().call_group("demo_bills", "queue_free")
 	$StartScreen.visible = false
 	$ShopLayer/BankPill/MenuBankHud.visible = false
-	$ShopLayer/BankPill.visible = false
+	$ShopLayer/BankPill.visible =false
 	
-	btn.disabled = false
-	btn.scale = Vector2.ONE
-	btn.modulate = Color.WHITE
+	btn.position.y = orig_y
+	setup_arcade_button_style(btn)
+	
+	await get_tree().create_timer(0.18).timeout
 	
 	$Player.visible = true
 	$Player/CollisionShape2D.set_deferred("disabled", false)
 	$Player.has_started = true
 	
 	var open_tween = create_tween().set_parallel(true)
-	open_tween.tween_property(top_bar, "position:y", -top_bar.size.y, 0.19).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	open_tween.tween_property(bot_bar, "position:y", vp_size.y, 0.19).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	open_tween.tween_property(top_bar, "position:y", -top_bar.size.y, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	open_tween.tween_property(bot_bar, "position:y", vp_size.y, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await open_tween.finished
 	
 	top_bar.queue_free()
 	bot_bar.queue_free()
 	is_starting_transition = false
+	
+		
+
 	
 func lose_heart() -> void:
 		if not game_active or hearts <= 0:
