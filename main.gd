@@ -63,8 +63,7 @@ func _ready() -> void:
 	var home_btn= pause_panel.get_node("VBoxContainer/HomeButton")
 	resume_btn.pressed.connect(_on_resume_button_pressed)
 	home_btn.pressed.connect(_on_pause_home_button_pressed)
-	setup_arcade_button_style(resume_btn)
-	setup_arcade_button_style(home_btn)
+	polish_pause_menu()
 	
 	$Player.visible = false
 	$MoneyHUD/WalletMargin/WalletIcon.visible = false
@@ -323,7 +322,7 @@ func _on_start_button_pressed() -> void:
 	$ShopLayer.add_child(bot_bar)
 	
 	var trim_top = ColorRect.new()
-	trim_top.color = Color("FFD43B")
+	trim_top.color = Color("#FFD43B")
 	trim_top.size = Vector2(vp_size.x, 5)
 	trim_top.position = Vector2(0, top_bar.size.y - 5)
 	top_bar.add_child(trim_top)
@@ -730,6 +729,113 @@ func switch_music(to_gameplay: bool) -> void:
 	tween.tween_property(fade_out, "volume_db", -45.0, 0.45)
 	tween.chain().tween_callback(fade_out.stop)
 	
+var pause_backdrop: ColorRect
+
+func polish_pause_menu() -> void:
+	var panel: PanelContainer = $ShopLayer/PausePanel
+	var vbox: VBoxContainer = panel.get_node("VBoxContainer")
+	var title: Label = vbox.find_children("*", "Label", false, false)[0]
+	var resume_btn: Button = vbox.get_node("ResumeButton")
+	var home_btn: Button = vbox.get_node("HomeButton")
+	var custom_font = $LossLabel.get_theme_font("font")
+	
+	#dark backdrop
+	pause_backdrop = ColorRect.new()
+	pause_backdrop.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_backdrop.visible = false
+	pause_backdrop.color = Color(0.04, 0.05, 0.08, 0.65)
+	pause_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$ShopLayer.add_child(pause_backdrop)
+	$ShopLayer.move_child(pause_backdrop, panel.get_index())
+	
+	#centered card
+	panel.custom_minimum_size = Vector2(340, 270)
+	panel.size = Vector2(340, 270)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -170
+	panel.offset_top = -135
+	panel.offset_right = 170
+	panel.offset_bottom = 135
+	
+	var card_sb = StyleBoxFlat.new()
+	card_sb.bg_color = Color("#161b26")
+	card_sb.border_color = Color("FFD43B")
+	card_sb.set_border_width_all(3)
+	card_sb.border_width_bottom = 8
+	card_sb.set_corner_radius_all(18)
+	card_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	card_sb.shadow_size = 16
+	card_sb.shadow_offset = Vector2(0, 8)
+	card_sb.content_margin_left = 28
+	card_sb.content_margin_right = 28
+	card_sb.content_margin_top = 22
+	card_sb.content_margin_bottom = 26
+	panel.add_theme_stylebox_override("panel", card_sb)
+	
+	#title and spacing
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 18)
+	
+	title.text = "PAUSED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if custom_font:
+		title.add_theme_font_override("font", custom_font)
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color("#FFD43B"))
+	title.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
+	title.add_theme_constant_override("outline_size", 5)
+	
+	#buttons
+	var btn_configs = [
+		[resume_btn, "   RESUME", Color("#2ECC71")],
+		[home_btn, "   HOME", Color("#E85D4A")]
+	]
+	for cfg in btn_configs:
+		var btn: Button = cfg[0]
+		var label_text: String = cfg[1]
+		var col: Color = cfg[2]
+		btn.text = label_text
+		btn.custom_minimum_size = Vector2(230, 54)
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		if custom_font:
+			btn.add_theme_font_override("font", custom_font)
+		btn.add_theme_font_size_override("font_size", 22)
+		btn.add_theme_color_override("font_color", Color.WHITE)
+		btn.add_theme_color_override("font_hover_color", Color("#FFF8DC"))
+		btn.add_theme_color_override("font_outline_color", Color(.05, 0.05, 0.08, 1.0))
+		btn.add_theme_constant_override("outline_size", 4)
+		
+		for state_name in ["normal", "hover", "pressed", "focus"]:
+			var sb = StyleBoxFlat.new()
+			sb.bg_color = col.lightened(0.08) if state_name == "hover" else (col.darkened(0.08) if state_name == "pressed" else col)
+			sb.border_color = col.darkened(0.42)
+			sb.set_border_width_all(2)
+			sb.border_width_bottom = 2 if state_name == "pressed" else 6
+			sb.set_corner_radius_all(12)
+			sb.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+			sb.shadow_size = 4
+			sb.shadow_offset = Vector2(0, 3)
+			btn.add_theme_stylebox_override(state_name, sb)
+			
+	#Play icon
+	var play_icon = Polygon2D.new()
+	play_icon.polygon = PackedVector2Array([Vector2(-7, -9), Vector2(9, 0), Vector2(-7, 9)])
+	play_icon.color = Color.WHITE
+	play_icon.position = Vector2(52, 25)
+	resume_btn.add_child(play_icon)
+			
+	#House icon
+	var house_icon = Polygon2D.new()
+	house_icon.polygon = PackedVector2Array([
+		Vector2(0, -10), Vector2(11, 0), Vector2(7, 0),
+		Vector2(7, 9), Vector2(2, 9), Vector2(2, 3),
+		Vector2(-2, 3), Vector2(-2, 9), Vector2(-7, 9),
+		Vector2(-7, 0), Vector2(-11, 0)
+	])
+	house_icon.color = Color.WHITE
+	house_icon.position = Vector2(62, 25)
+	home_btn.add_child(house_icon)
+			
 func toggle_pause() -> void:
 	if get_tree().paused:
 		_on_resume_button_pressed()
@@ -737,6 +843,9 @@ func toggle_pause() -> void:
 		get_tree().paused = true
 		var panel = $ShopLayer/PausePanel
 		panel.process_mode = Node.PROCESS_MODE_ALWAYS
+		if pause_backdrop:
+			pause_backdrop.visible =true
+			pause_backdrop.modulate.a = 0.0
 		panel.visible = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if game_bg_player and game_bg_player.playing:
@@ -745,11 +854,15 @@ func toggle_pause() -> void:
 		panel.scale = Vector2(0.85, 0.85)
 		panel.modulate.a = 0.0
 		var tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
-		tween.tween_property(panel, "scale",Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if pause_backdrop:
+			tween.tween_property(pause_backdrop, "modulate:a", 1.0, 0.14)
+		tween.tween_property(panel, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tween.tween_property(panel, "modulate:a", 1.0, 0.14)
 			
 func _on_resume_button_pressed() -> void:
 	$ShopLayer/PausePanel.visible = false
+	if pause_backdrop:
+		pause_backdrop.visible = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	if game_bg_player and game_bg_player.playing:
@@ -757,12 +870,16 @@ func _on_resume_button_pressed() -> void:
 			
 func _on_pause_home_button_pressed() -> void:
 	$ShopLayer/PausePanel.visible = false
+	if pause_backdrop:
+		pause_backdrop.visible = false
 	get_tree().paused = false
 	game_active = false
 	$Timer.stop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_on_menu_button_pressed()
-
+			
+		
+	
 		
 
 	
