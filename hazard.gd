@@ -3,6 +3,7 @@ extends Area2D
 var fall_speed: float = 340.0
 var spin_speed: float = 2.6
 var is_telegraphing: bool = true
+var track_speed: float = 240.0
 
 @onready var main_scene = get_parent()
 
@@ -106,21 +107,25 @@ func _ready() -> void:
 	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.35, 0.1, 1.0), 0.1)
 	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.95, 0.4, 1.0), 0.1)
 	
-	var tween = create_tween().set_loops(3)
-	tween.tween_property(warn_group, "scale", Vector2(1.25, 1.25), 0.12)
-	tween.tween_property(warn_group, "scale", Vector2(0.92, 0.92), 0.12)
+	var tween = create_tween().set_loops(6)
+	tween.tween_property(warn_group, "scale", Vector2(1.25, 1.25), 0.13)
+	tween.tween_property(warn_group, "scale", Vector2(0.92, 0.92), 0.13)
 	await tween.finished
+	
+	warn_group.modulate = Color(1.0, 0.4, 0.4)
+	await get_tree().create_timer(0.18).timeout
 	
 	warn_group.queue_free()
 	bomb_visual.visible = true
-	monitoring = true
 	is_telegraphing = false
-
+	set_deferred("monitoring", true)
+	
 func _process(delta: float) -> void:
 	if is_telegraphing:
 		var player_node = main_scene.get_node_or_null("Player")
 		if is_instance_valid(player_node):
-			position.x = clamp(player_node.position.x, 100.0, 1052.0)
+			var target_x = clamp(player_node.get_node("AnimatedSprite2D").global_position.x, 100.0, 1052.0)
+			global_position.x = move_toward(global_position.x, target_x, track_speed * delta)
 		return
 		
 	position.y += fall_speed * delta

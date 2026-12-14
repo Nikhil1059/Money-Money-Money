@@ -50,7 +50,10 @@ var game_bgm_stream = preload("res://Audio/Game_bgm.wav")
 func _ready() -> void:
 	$MoneyHUD/WalletMargin/WalletIcon.pivot_offset = $MoneyHUD/WalletMargin/WalletIcon.size / 2.0
 	$HeartsContainer.visible = false
-	$StartScreen/VBoxContainer/StartButton.pressed.connect(_on_start_button_pressed)
+	var start_btn = $StartScreen/VBoxContainer/StartButton
+	start_btn.pressed.connect(_on_start_button_pressed)
+	start_btn.button_down.connect(_on_start_button_down)
+	start_btn.button_up.connect(_on_start_button_up)
 	$GameOverPanel/VBoxContainer/MenuButton.pressed.connect(_on_menu_button_pressed)
 	$Player.visible = false
 	$MoneyHUD/WalletMargin/WalletIcon.visible = false
@@ -245,18 +248,95 @@ func spawn_floating_text(world_pos: Vector2, amount: int) -> void:
 	tween.tween_property(lbl, "modulate:a", 0.0, 0.35).set_delay(0.30)
 	tween.chain().tween_callback(lbl.queue_free)
 		
-func _on_start_button_pressed() ->void:
-	get_tree().set_group("demo_bills", "monitoring", false)
-	get_tree().call_group("demo_bills", "queue_free")
-	$Player.visible = true
-	$Player/CollisionShape2D.set_deferred("disabled", false)
-	$StartScreen.visible = false
-	$Player.has_started = true
-	$ShopLayer/BankPill/MenuBankHud.visible = false
-	$ShopLayer/BankPill.visible = false
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+var is_starting_transition: bool = false
+
+func _on_start_button_down() -> void:
+	var btn = $StartScreen/VBoxContainer/StartButton
+	btn.pivot_offset = btn.size / 2.0
+	var tween = create_tween().set_parallel(true)
+	tween.tween_property(btn, "scale", Vector2(0.96, 0.88), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(btn, "modulate", Color(1.15, 1.12, 0.95), 0.06)
+	
+func _on_start_button_up() -> void:
+	if is_starting_transition:
+		return
+	var btn = $StartScreen/VBoxContainer/StartButton
+	var tween = create_tween().set_parallel(true)
+	tween.tween_property(btn, "scale", Vector2.ONE, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(btn, "modulate", Color.WHITE, 0.08)
+	
+func _on_start_button_pressed() -> void:
+	if is_starting_transition:
+		return
+	is_starting_transition = true
+	
+	var btn = $StartScreen/VBoxContainer/StartButton
+	btn.disabled = true
+	btn.pivot_offset = btn.size / 2.0
+	
+	var press_tween = create_tween().set_parallel(true)
+	press_tween.tween_property(btn, "scale", Vector2(1.03, 0.84), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	press_tween.tween_property(btn, "modulate", Color(1.35, 1.25, 0.85), 0.07)
+	await press_tween.finished
+	await get_tree().create_timer(0.07).timeout
 	
 	switch_music(true)
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	
+	var vp_size = get_viewport().get_visible_rect().size
+	var top_bar = ColorRect.new()
+	top_bar.color = Color(0.07, 0.08, 0.11, 1.0)
+	top_bar.size = Vector2(vp_size.x, vp_size.y * 0.52)
+	top_bar.position = Vector2(0, -top_bar.size.y)
+	top_bar.z_index = 50
+	$ShopLayer.add_child(top_bar)
+	
+	var bot_bar = ColorRect.new()
+	bot_bar.color = Color(0.07, 0.08, 0.11, 1.0)
+	bot_bar.size = Vector2(vp_size.x, vp_size.y * 0.52)
+	bot_bar.position = Vector2(0, vp_size.y)
+	bot_bar.z_index = 50
+	$ShopLayer.add_child(bot_bar)
+	
+	var trim_top = ColorRect.new()
+	trim_top.color = Color("#FFD43B")
+	trim_top.size = Vector2(vp_size.x, 4)
+	trim_top.position = Vector2(0, top_bar.size.y - 4)
+	top_bar.add_child(trim_top)
+	
+	var trim_bot = ColorRect.new()
+	trim_bot.color = Color("#FFD43B")
+	trim_bot.size = Vector2(vp_size.x, 4)
+	trim_bot.position = Vector2(0, 0)
+	bot_bar.add_child(trim_bot)
+	
+	var close_tween = create_tween().set_parallel(true)
+	close_tween.tween_property(top_bar, "position:y", 0.0, 0.17).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	close_tween.tween_property(bot_bar, "position:y", vp_size.y * 0.48, 0.17).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await close_tween.finished
+	
+	get_tree().set_group("demo_bills", "monitoring", false)
+	get_tree().call_group("demo_bills", "queue_free")
+	$StartScreen.visible = false
+	$ShopLayer/BankPill/MenuBankHud.visible = false
+	$ShopLayer/BankPill.visible = false
+	
+	btn.disabled = false
+	btn.scale = Vector2.ONE
+	btn.modulate = Color.WHITE
+	
+	$Player.visible = true
+	$Player/CollisionShape2D.set_deferred("disabled", false)
+	$Player.has_started = true
+	
+	var open_tween = create_tween().set_parallel(true)
+	open_tween.tween_property(top_bar, "position:y", -top_bar.size.y, 0.19).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	open_tween.tween_property(bot_bar, "position:y", vp_size.y, 0.19).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await open_tween.finished
+	
+	top_bar.queue_free()
+	bot_bar.queue_free()
+	is_starting_transition = false
 	
 func lose_heart() -> void:
 		if not game_active or hearts <= 0:
@@ -352,7 +432,8 @@ func spawn_hazard() -> void:
 	if gold_active_timer > 0.0:
 		return
 	var hazard = hazard_scene.instantiate()
-	hazard.position =Vector2(clamp($Player.position.x, 100.0, 1052.0), 82.0)
+	var player_x = $Player/AnimatedSprite2D.global_position.x
+	hazard.position = Vector2(clamp(player_x, 100.0, 1052.0), 82.0)
 	hazard.fall_speed = randf_range(330.0, 390.0)
 	hazard.add_to_group("hazards")
 	add_child(hazard)
