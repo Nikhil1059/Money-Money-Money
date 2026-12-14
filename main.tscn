@@ -1000,7 +1000,8 @@ theme_override_font_sizes/font_size = 20
 text = "Move: A/D or Arrows
 Jump: Space/ Up Arrow
 Sprint: Shift
-Slide: S/Down Arrow/ CTRL"
+Slide: S/Down Arrow/ CTRL
+Pause: "
 horizontal_alignment = 1
 
 [node name="StartButton" type="Button" parent="StartScreen/VBoxContainer" unique_id=1621484526]
@@ -1646,6 +1647,58 @@ text = "$1.2k"
 horizontal_alignment = 2
 vertical_alignment = 1
 metadata/_edit_use_anchors_ = true
+
+[node name="PausePanel" type="PanelContainer" parent="ShopLayer" unique_id=1928536430]
+process_mode = 3
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -226.5
+offset_top = -155.0
+offset_right = 226.5
+offset_bottom = 72.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_h03t6")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="ShopLayer/PausePanel" unique_id=169435269]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="ShopLayer/PausePanel/VBoxContainer" unique_id=909406295]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98039216, 0.8, 0.08235294, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.5019608)
+theme_override_colors/font_outline_color = Color(0.03529412, 0.043137256, 0.05490196, 1)
+theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 48
+text = "PAUSED"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="ShopLayer/PausePanel/VBoxContainer" unique_id=1653103505]
+custom_minimum_size = Vector2(176, 44)
+custom_maximum_size = Vector2(200, 48)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8784314, 0.9490196, 0.99607843, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.019607844, 0.18039216, 0.08627451, 1)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = ExtResource("31_4k2k6")
+theme_override_styles/pressed = ExtResource("32_0rl1p")
+theme_override_styles/hover = ExtResource("33_ok6jj")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_d2t1y")
+text = "RESUME"
+
+[node name="HomeButton" type="Button" parent="ShopLayer/PausePanel/VBoxContainer" unique_id=414482526]
+layout_mode = 2
+text = "Home"
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=2038934792]
 anchor_mode = 0

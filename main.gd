@@ -56,6 +56,16 @@ func _ready() -> void:
 	start_btn.button_up.connect(_on_start_button_up)
 	setup_arcade_button_style(start_btn)
 	$GameOverPanel/VBoxContainer/MenuButton.pressed.connect(_on_menu_button_pressed)
+	var pause_panel = $ShopLayer/PausePanel
+	pause_panel.visible = false
+	pause_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	var resume_btn = pause_panel.get_node("VBoxContainer/ResumeButton")
+	var home_btn= pause_panel.get_node("VBoxContainer/HomeButton")
+	resume_btn.pressed.connect(_on_resume_button_pressed)
+	home_btn.pressed.connect(_on_pause_home_button_pressed)
+	setup_arcade_button_style(resume_btn)
+	setup_arcade_button_style(home_btn)
+	
 	$Player.visible = false
 	$MoneyHUD/WalletMargin/WalletIcon.visible = false
 	$MoneyHUD/ScoreColumn/Score.visible = false
@@ -696,6 +706,12 @@ func make_cursor_tex(path: String, target_size: int = 32) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 	
 func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if game_active and not is_starting_transition:
+			toggle_pause()
+			get_viewport().set_input_as_handled()
+			return
+			
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		Input.set_custom_mouse_cursor(cursor_click, Input.CURSOR_ARROW, Vector2(4, 4))
 		Input.set_custom_mouse_cursor(cursor_click, Input.CURSOR_POINTING_HAND, Vector2(4, 4))
@@ -713,6 +729,40 @@ func switch_music(to_gameplay: bool) -> void:
 	tween.tween_property(fade_in, "volume_db", -4.0, 0.45)
 	tween.tween_property(fade_out, "volume_db", -45.0, 0.45)
 	tween.chain().tween_callback(fade_out.stop)
+	
+func toggle_pause() -> void:
+	if get_tree().paused:
+		_on_resume_button_pressed()
+	else:
+		get_tree().paused = true
+		var panel = $ShopLayer/PausePanel
+		panel.process_mode = Node.PROCESS_MODE_ALWAYS
+		panel.visible = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if game_bg_player and game_bg_player.playing:
+			game_bg_player.volume_db = -14.0
+		panel.pivot_offset = panel.size / 2.0
+		panel.scale = Vector2(0.85, 0.85)
+		panel.modulate.a = 0.0
+		var tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+		tween.tween_property(panel, "scale",Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(panel, "modulate:a", 1.0, 0.14)
+			
+func _on_resume_button_pressed() -> void:
+	$ShopLayer/PausePanel.visible = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	if game_bg_player and game_bg_player.playing:
+		game_bg_player.volume_db = -4.0
+			
+func _on_pause_home_button_pressed() -> void:
+	$ShopLayer/PausePanel.visible = false
+	get_tree().paused = false
+	game_active = false
+	$Timer.stop()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_on_menu_button_pressed()
+
 		
 
 	
