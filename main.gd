@@ -45,6 +45,31 @@ var menu_bg_player: AudioStreamPlayer
 var game_bg_player: AudioStreamPlayer
 var menu_bgm_stream = preload("res://Audio/Menu_bgm.wav")
 var game_bgm_stream = preload("res://Audio/Game_bgm.wav")
+var sfx_bomb = preload("res://Audio/bomb.wav")
+var sfx_buy = preload("res://Audio/buy.wav")
+var sfx_gameover = preload("res://Audio/ending.wav")
+var sfx_gold = preload("res://Audio/gold.wav")
+var sfx_pickup = preload("res://Audio/pickup.wav")
+var sfx_thief = preload("res://Audio/thief.wav")
+var sfx_door = preload("res://Audio/door.wav")
+var sfx_switch_1 = preload("res://Audio/1.ogg")
+var sfx_switch_2 = preload("res://Audio/2.ogg")
+var sfx_lose_heart = preload("res://Audio/lose_heart.wav")
+
+func play_sfx(stream: AudioStream, pitch_min: float = 1.0, pitch_max: float = 1.0, vol_db: float = 0.0) -> void:
+	if not stream:
+		return
+	var player = AudioStreamPlayer.new()
+	player.stream =stream
+	player.volume_db = vol_db
+	player.pitch_scale = randf_range(pitch_min, pitch_max)
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(player)
+	player.play()
+	player.finished.connect(player.queue_free)
+	
+func play_bomb_sfx() -> void:
+	play_sfx(sfx_bomb, 0.95, 1.05, 1.0)
 
 
 func _ready() -> void:
@@ -234,8 +259,11 @@ func spawn_floating_text(world_pos: Vector2, amount: int) -> void:
 	lbl.z_index = 20
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if amount > 1:
+		play_sfx(sfx_gold, 0.98, 1.04, 1.5)
 		shake_screen(4.5, 0.15)
 		flash_screen(Color(1.0, 0.85, 0.2, 0.22), 0.26)
+	else:
+		play_sfx(sfx_pickup, 0.95, 1.08, -1.0)
 	
 	var custom_font = $LossLabel.get_theme_font("font")
 	if custom_font:
@@ -270,6 +298,7 @@ func setup_arcade_button_style(btn: Button) -> void:
 var is_starting_transition: bool = false
 
 func _on_start_button_down() -> void:
+	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 	var btn = $StartScreen/VBoxContainer/StartButton
 	var sb = btn.get_theme_stylebox("pressed")
 	if sb is StyleBoxFlat:
@@ -339,6 +368,7 @@ func _on_start_button_pressed() -> void:
 	await close_tween.finished
 	
 	shake_screen(12.0, 0.24)
+	play_sfx(sfx_door, 1.0, 1.0, 2.0)
 	var seam_spark = ColorRect.new()
 	seam_spark.color = Color(1.0, 0.92, 0.55, 0.95)
 	seam_spark.size = Vector2(vp_size.x, 10)
@@ -408,9 +438,13 @@ func lose_heart() -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			get_tree().call_group("hazards", "queue_free")
 			switch_music(false)
+			play_sfx(sfx_gameover, 1.0, 1.0, 1.0)
+		else:
+			play_sfx(sfx_lose_heart, 0.98, 1.02, 1.0)
 		
 			
 func _on_menu_button_pressed() -> void:
+	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 	$GameOverPanel.visible = false
 	$Player.visible = false
 	$Player/CollisionShape2D.set_deferred("disabled", true)
@@ -449,6 +483,7 @@ func on_thief_steal() -> void:
 		return
 	var stolen = min(score, max(3, int(score * 0.5)))
 	score -= stolen
+	play_sfx(sfx_thief, 1.0, 1.0, 0.5)
 	shake_screen(6.5, 0.18)
 	flash_screen(Color(1.0, 0.45, 0.1, 0.18), 0.22)
 	$MoneyHUD/ScoreColumn/Score.text = str(score)+ "$"
@@ -579,6 +614,7 @@ func close_panel_to_button(panel: Control, btn: Control) -> void:
 	panel.modulate.a = 1.0
 
 func _on_settings_button_pressed() -> void:
+	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 	$StartScreen/VBoxContainer.visible = false
 	$StartScreen/CornerButtons.visible = false
 	$ShopLayer/BankPill/MenuBankHud.visible = false
@@ -586,6 +622,7 @@ func _on_settings_button_pressed() -> void:
 	open_panel_from_button($ShopLayer/SettingsPanel, $StartScreen/CornerButtons/SettingsButton)
 	
 func _on_close_settings_button_pressed() -> void:
+	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 	await close_panel_to_button($ShopLayer/	SettingsPanel, $StartScreen/CornerButtons/SettingsButton)
 	$StartScreen/VBoxContainer.visible = true
 	$StartScreen/CornerButtons.visible = true
@@ -593,6 +630,7 @@ func _on_close_settings_button_pressed() -> void:
 	$ShopLayer/BankPill.visible = true
 	
 func _on_shop_button_pressed() -> void:
+	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 	$StartScreen/VBoxContainer.visible = false
 	$StartScreen/CornerButtons.visible = false
 	$ShopLayer/BankPill/MenuBankHud.visible = true
@@ -601,6 +639,7 @@ func _on_shop_button_pressed() -> void:
 	open_panel_from_button($ShopLayer/ShopPanel, $StartScreen/CornerButtons/ShopButton)
 	
 func _on_close_shop_button_pressed() -> void:
+	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 	_hide_upgrade_info()
 	await close_panel_to_button($ShopLayer/ShopPanel, $StartScreen/CornerButtons/ShopButton)
 	$StartScreen/VBoxContainer.visible = true
@@ -626,6 +665,7 @@ func _hide_upgrade_info() -> void:
 	$ShopLayer/UpgradeInfoPopup.visible = false
 		
 func _toggle_upgrade_info(btn: Control, text: String) -> void:
+	play_sfx(sfx_switch_2, 0.96, 1.05, -1.5)
 	if $ShopLayer/UpgradeInfoPopup.visible and active_info_btn == btn:
 		_hide_upgrade_info()
 	else:
@@ -638,6 +678,7 @@ func _on_buy_speed_button_pressed() -> void:
 		bank_money -= cost
 		speed_level += 1
 		save_game()
+		play_sfx(sfx_buy, 0.98, 1.04, 0.5)
 		update_shop_ui()
 func _on_buy_magnet_button_pressed() -> void:
 	var cost = (magnet_level + 1) * 60
@@ -645,6 +686,7 @@ func _on_buy_magnet_button_pressed() -> void:
 		bank_money -= cost
 		magnet_level += 1
 		save_game()
+		play_sfx(sfx_buy, 0.98, 1.04, 0.5)
 		update_shop_ui()
 		
 func _on_buy_heart_button_pressed() -> void:
@@ -653,13 +695,16 @@ func _on_buy_heart_button_pressed() -> void:
 		bank_money -= cost
 		heart_level += 1
 		save_game()	
+		play_sfx(sfx_buy, 0.98, 1.04, 0.5)
 		update_shop_ui()
 		
 func _on_prev_skin_pressed() -> void:
+	play_sfx(sfx_switch_2, 0.96, 1.05, -1.5)
 	viewed_skin = wrapi(viewed_skin - 1, 0, SKINS.size())
 	update_shop_ui()
 	
 func _on_next_skin_pressed() -> void:
+	play_sfx(sfx_switch_2, 0.96,1.05, -1.5)
 	viewed_skin = wrapi(viewed_skin + 1, 0, SKINS.size())
 	update_shop_ui()
 	
@@ -667,11 +712,13 @@ func _on_next_skin_pressed() -> void:
 func _on_skin_action_pressed() -> void:
 	var skin_data = SKINS[viewed_skin]
 	if viewed_skin in unlocked_skins:
+		play_sfx(sfx_switch_1, 1.05, 1.10, 0.0)
 		equipped_skin = viewed_skin
 		$Player.set_skin_suffix(skin_data["suffix"])
 		save_game()
 		update_shop_ui()
 	elif bank_money >= skin_data["cost"]:
+		play_sfx(sfx_buy, 0.98, 1.04, 0.5)
 		bank_money -= skin_data["cost"]
 		unlocked_skins.append(viewed_skin)
 		equipped_skin = viewed_skin
@@ -680,6 +727,7 @@ func _on_skin_action_pressed() -> void:
 		update_shop_ui()
 		
 func _on_mute_toggle_button_toggled(toggled_on: bool) -> void:
+	play_sfx(sfx_switch_2, 0.96, 1.05, -1.5)
 	%MuteToggleButton.text = "ON" if toggled_on else "OFF"
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), toggled_on)
 	
@@ -860,6 +908,7 @@ func toggle_pause() -> void:
 		tween.tween_property(panel, "modulate:a", 1.0, 0.14)
 			
 func _on_resume_button_pressed() -> void:
+	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 	$ShopLayer/PausePanel.visible = false
 	if pause_backdrop:
 		pause_backdrop.visible = false

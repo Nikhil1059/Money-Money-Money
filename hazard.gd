@@ -139,11 +139,15 @@ func _on_body_entered(body: Node2D) -> void:
 	if body.name == "Player" and main_scene.game_active:
 		set_deferred("monitoring", false)
 		spawn_boom_puff(Color(1.0, 0.42, 0.12, 0.95))
+		if main_scene.has_method("play_bomb_sfx"):
+			main_scene.play_bomb_sfx()
 		main_scene.lose_heart()
 		queue_free()
 	elif body.name == "Ground":
 		set_deferred("monitoring", false)
 		spawn_boom_puff(Color(0.35, 0.35, 0.38, 0.85))
+		if main_scene.has_method("play_bomb_sfx"):
+			main_scene.play_bomb_sfx()
 		#dust when it slams on the floor whoaaahh
 		if main_scene.has_method("shake_screen"):
 			main_scene.shake_screen(4.0, 0.14)
