@@ -49,6 +49,8 @@ func _physics_process(delta: float) -> void:
 			if not is_landing:
 				is_landing = true
 				get_parent().shake_screen(11.0, 0.24)
+				if get_parent().play_landing_sfx():
+					get_parent().play_landing_sfx()
 				spawn_land_dust()
 				await get_tree().create_timer(0.45).timeout
 				is_intro = false

@@ -21,6 +21,8 @@ var game_active: bool = false
 
 const SAVE_PATH := "user://savegame.save"
 @export var debug_start_money: int = 1200
+@export var debug_force_tutorial: bool = false
+var tutorial_done: bool = false
 var bank_money: int = 0
 var speed_level: int = 1
 var magnet_level: int = 0
@@ -70,8 +72,10 @@ func play_sfx(stream: AudioStream, pitch_min: float = 1.0, pitch_max: float = 1.
 	
 func play_bomb_sfx() -> void:
 	play_sfx(sfx_bomb, 0.95, 1.05, 1.0)
-
-
+	
+func play_landing_sfx() -> void:
+	play_sfx(sfx_door, 0.72, 0.78, 1.5)
+	
 func _ready() -> void:
 	$MoneyHUD/WalletMargin/WalletIcon.pivot_offset = $MoneyHUD/WalletMargin/WalletIcon.size / 2.0
 	$HeartsContainer.visible = false
@@ -152,6 +156,10 @@ func _ready() -> void:
 	add_child(game_bg_player)
 	
 	menu_bg_player.play()
+	
+	if debug_force_tutorial or not tutorial_done:
+		await get_tree().create_timer(0.45).timeout
+		start_tutorial()
 	
 func start_game() -> void:
 	run_time = 0.0
@@ -519,6 +527,7 @@ func save_game() -> void:
 	cfg.set_value("upgrades", "heart_level", heart_level)
 	cfg.set_value("skins", "unlocked_skins", unlocked_skins)
 	cfg.set_value("skins", "equipped_skin", equipped_skin)
+	cfg.set_value("tutorial", "done", tutorial_done)
 	cfg.save(SAVE_PATH)
 	
 func load_game() -> void:
@@ -531,6 +540,7 @@ func load_game() -> void:
 		unlocked_skins = cfg.get_value("skins","unlocked_skins", [0, 1])
 		if not (1 in unlocked_skins): unlocked_skins.append(1)
 		equipped_skin = cfg.get_value("skins", "equipped_skin", 0)
+		tutorial_done = cfg.get_value("tutorial", "done", false)
 		
 	if debug_start_money > 0:
 		bank_money = debug_start_money
