@@ -820,6 +820,8 @@ func polish_pause_menu() -> void:
 	card_sb.border_color = Color("FFD43B")
 	card_sb.set_border_width_all(3)
 	card_sb.border_width_bottom = 8
+	card_sb.set_border_width_all(3)
+	card_sb.border_width_bottom = 8
 	card_sb.set_corner_radius_all(18)
 	card_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
 	card_sb.shadow_size = 16
@@ -936,10 +938,223 @@ func _on_pause_home_button_pressed() -> void:
 	$Timer.stop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_on_menu_button_pressed()
-			
-		
 	
-		
+var tut_overlay: Control
+var tut_step: int = 0
 
+func start_tutorial() -> void:
+	if tut_overlay and is_instance_valid(tut_overlay):
+		tut_overlay.queue_free()
+	tut_step = 0
 	
+	var vp = get_viewport().get_visible_rect().size
+	var custom_font = $LossLabel.get_theme_font("font")
+	
+	tut_overlay = Control.new()
+	tut_overlay.name = "TutorialOverlay"
+	tut_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tut_overlay.size = vp
+	tut_overlay.z_index = 60
+	tut_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	$ShopLayer.add_child(tut_overlay)
+	
+	var shade_top = ColorRect.new()
+	var shade_bot = ColorRect.new()
+	var shade_left = ColorRect.new()
+	var shade_right = ColorRect.new()
+	for s in [shade_top, shade_bot, shade_left, shade_right]:
+		s.color = Color(0.03, 0.04, 0.07, 0.78)
+		s.mouse_filter = Control.MOUSE_FILTER_STOP
+		tut_overlay.add_child(s)
+		
+	var ring = Panel.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ring_sb = StyleBoxFlat.new()
+	ring_sb.bg_color = Color(0, 0, 0, 0)
+	ring_sb.border_color = Color("#FFD43B")
+	ring_sb.set_border_width_all(4)
+	ring_sb.set_corner_radius_all(14)
+	ring.add_theme_stylebox_override("panel", ring_sb)
+	tut_overlay.add_child(ring)
+		
+	var ring_tween = create_tween().set_loops()
+	ring_tween.tween_property(ring, "modulate:a", 0.45, 0.55).set_trans(Tween.TRANS_SINE)
+	ring_tween.tween_property(ring, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE)
+		
+	var card = PanelContainer.new()
+	card.custom_minimum_size = Vector2(520, 0)
+	var card_sb = StyleBoxFlat.new()
+	card_sb.bg_color = Color("#161b26")
+	card_sb.border_color = Color("#FFD43B")
+	card_sb.set_border_width_all(3)
+	card_sb.border_width_bottom = 8
+	card_sb.set_corner_radius_all(18)
+	card_sb.shadow_color = Color(0, 0, 0, 0.65)
+	card_sb.shadow_size = 18
+	card_sb.shadow_offset = Vector2(0, 8)
+	card_sb.content_margin_left = 26
+	card_sb.content_margin_right = 26
+	card_sb.content_margin_top = 20
+	card_sb.content_margin_bottom = 22
+	card.add_theme_stylebox_override("panel", card_sb)
+	tut_overlay.add_child(card)
+		
+	var vbox = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 14)
+	card.add_child(vbox)
+		
+	var top_row = HBoxContainer.new()
+	vbox.add_child(top_row)
+		
+	var step_lbl = Label.new()
+	step_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if custom_font:
+		step_lbl.add_theme_font_override("font", custom_font)
+	step_lbl.add_theme_font_size_override("font_size", 15)
+	step_lbl.add_theme_color_override("font_color", Color("#9AA5B8"))
+	top_row.add_child(step_lbl)
+		
+	var skip_btn = Button.new()
+	skip_btn.text = "SKIP"
+	skip_btn.flat = true
+	if custom_font:
+		skip_btn.add_theme_font_override("font", custom_font)
+	skip_btn.add_theme_font_size_override("font_size", 15)
+	skip_btn.add_theme_color_override("font_color", Color("#9AA5B8"))
+	skip_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	top_row.add_child(skip_btn)
+		
+	var title_lbl = Label.new()
+	if custom_font:
+		title_lbl.add_theme_font_override("font", custom_font)
+	title_lbl.add_theme_font_size_override("font_size", 26)
+	title_lbl.add_theme_color_override("font_color", Color("#FFD43B"))
+	title_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
+	title_lbl.add_theme_constant_override("outline_size", 4)
+	vbox.add_child(title_lbl)
+		
+	var body_lbl = RichTextLabel.new()
+	body_lbl.bbcode_enabled = true
+	body_lbl.fit_content = true
+	body_lbl.scroll_active = false
+	if custom_font:
+		body_lbl.add_theme_font_override("normal_font", custom_font)
+	body_lbl.add_theme_font_size_override("normal_font_size", 18)
+	body_lbl.add_theme_color_override("default_color", Color("#EEF2F7"))
+	vbox.add_child(body_lbl)
+		
+	var next_btn = Button.new()
+	next_btn.custom_minimum_size = Vector2(210, 48)
+	next_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	if custom_font:
+		next_btn.add_theme_font_override("font", custom_font)
+	next_btn.add_theme_font_size_override("font_size", 20)
+	next_btn.add_theme_color_override("font_color", Color.WHITE)
+	next_btn.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
+	next_btn.add_theme_constant_override("outline_size", 4)
+		
+	var btn_col = Color("#2ECC71")
+	for state_name in ["normal", "hover", "pressed", "focus"]:
+		var sb = StyleBoxFlat.new()
+		
+		sb.bg_color = btn_col.lightened(0.08) if state_name == "hover" else (btn_col.darkened(0.08) if state_name == "pressed" else btn_col)
+		sb.border_color = btn_col.darkened(0.42)
+		sb.set_border_width_all(2)
+		sb.border_width_bottom = 2 if state_name == "pressed" else 6
+		sb.set_corner_radius_all(12)
+		next_btn.add_theme_stylebox_override(state_name, sb)
+	vbox.add_child(next_btn)
+		
+	var steps = [
+		{
+			"title": "HOW TO MOVE",
+			"body": "[color=#FFD43B]A / D[/color] or [color=#FFD43B]← / →[/color] - Walk Left & Right\n[color=#FFD43B]W / ↑ / SPACE[/color] - Jump for high bills\n[color=#FFD43B]S / ↓[/color] - Slide dash to dodge fast\n[color=#FFD43B]SHIFT[/color] - Sprint burst | [color=#FFD43B]ESC[/color] - pause",
+			"target": null,
+			"card_pos": Vector2((vp.x - 520) * 0.5, (vp.y - 290) * 0.5)
+		},
+		{
+			"title": "CATCH CASH, DODGE DANGER",
+			"body": "• Catch [color=#5CFF7A]$1 Bills[/color] and [color=#FFD15C]$3 Gold Bars[/color] before they hit the floor (missing a bill costs 1 heart!). \n• Watch for red [color=#FF5C5C]! Diamonds[/color] - bombs drop right where they lock on.\n• Jump over [color=#FF9F43]Thieves[/color] or they'll steal half your pocket cash!",
+			"target": null,
+			"card_pos": Vector2((vp.x - 520) * 0.5, (vp.y - 310) * 0.5)
+		},
+		{
+			"title": "YOUR BANK VAULT",
+			"body": "Every dollar you survive with is automatically deposited into your [color=#FFD43B]Bank[/color] at the end of a run.",
+			"target": $ShopLayer/BankPill,
+			"card_pos": Vector2(40, 125)
+		},
+		{
+			"title": "UPGRADES & SKINS SHOP",
+			"body": "Spend your banked cash in the [color=#FFD43B]Shop[/color] to boost [color=#5CFF7A]Move Speed[/color], unlock a [color=#5CFF7A]Coin Magnet[/color], add [color=#5CFF7A]Extra Hearts[/color], or equip new character skins!",
+			"target": $StartScreen/CornerButtons/ShopButton,
+			"card_pos": Vector2(vp.x - 560, vp.y - 340)
+		},
+		{
+			"title": "READY TO HUSTLE?",
+			"body": "Hit [color=#5CFF7A]START[/color] whenever you're ready Good Luck!  (I know this a bit cringe but im fried so bear it...)",
+			"target": $StartScreen/VBoxContainer/StartButton,
+			"card_pos": Vector2((vp.x - 520) * 0.5, 110)
+		}
+	]
+	
+	var render_step = func(idx: int):
+		var data = steps[idx]
+		step_lbl.text = "TUTORIAL (" + str(idx + 1) + " / " + str(steps.size()) + ")"
+		title_lbl.text = data["title"]
+		body_lbl.text = data["body"]
+		next_btn.text = "LET'S GO!" if idx == steps.size() - 1 else "NEXT >"
+		
+		var target: Control = data["target"]
+		if target and is_instance_valid(target):
+			var r = target.get_global_rect().grow(10.0)
+			ring.visible = true
+			ring.position = r.position
+			ring.size = r.size
 			
+			shade_top.position = Vector2.ZERO
+			shade_top.size = Vector2(vp.x, max(0.0, r.position.y))
+			
+			shade_bot.position = Vector2(0.0, r.end.y)
+			shade_bot.size = Vector2(vp.x, max(0.0, vp.y - r.end.y))
+			
+			shade_left.position = Vector2(0.0, r.position.y)
+			shade_left.size= Vector2(max(0.0, r.position.x), r.size.y)
+			
+			shade_right.position = Vector2(r.end.x, r.position.y)
+			shade_right.size = Vector2(max(0.0, vp.x - r.end.x), r.size.y)
+		else:
+			ring.visible = false
+			shade_top.position = Vector2.ZERO
+			shade_top.size = vp
+			shade_bot.size = Vector2.ZERO
+			shade_left.size = Vector2.ZERO
+			shade_right.size = Vector2.ZERO
+			
+		card.position = data["card_pos"]
+		card.pivot_offset = Vector2(260, 120)
+		card.scale = Vector2(0.92, 0.92)
+		var pop = create_tween()
+		pop.tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		
+	var finish_tutorial = func():
+		play_sfx(sfx_switch_1, 1.02, 1.08, 0.0)
+		tutorial_done = true
+		save_game()
+		if tut_overlay and is_instance_valid(tut_overlay):
+			tut_overlay.queue_free()
+			
+	skip_btn.pressed.connect(finish_tutorial)
+	next_btn.pressed.connect(func():
+		play_sfx(sfx_switch_2, 0.98, 1.04, -1.0)
+		tut_step += 1
+		if tut_step >= steps.size():
+			finish_tutorial.call()
+		else:
+			render_step.call(tut_step)
+		)
+			
+	render_step.call(0)
+		
+		
+		
