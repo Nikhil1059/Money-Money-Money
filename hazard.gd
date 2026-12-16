@@ -17,16 +17,16 @@ func _ready() -> void:
 	
 	var badge_outline = Polygon2D.new()
 	badge_outline.polygon = PackedVector2Array([
-		Vector2(0, -26), Vector2(24, 0),
-		Vector2(0, 26), Vector2(-24, 0) 
+		Vector2(-22, -22), Vector2(22, -22),
+		Vector2(22, 22), Vector2(-22, 22)
 	])
 	badge_outline.color = Color(0.08, 0.08, 0.10)
 	warn_group.add_child(badge_outline)
 	
 	var badge_fill = Polygon2D.new()
 	badge_fill.polygon = PackedVector2Array([
-		Vector2(0, -21), Vector2(19, 0),
-		Vector2(0, 21), Vector2(-19, 0)
+		Vector2(-18, -18), Vector2(18, -18),
+		Vector2(18, 18), Vector2(18, 18)
 	])
 	badge_fill.color = Color("#FFD43B")
 	warn_group.add_child(badge_fill)
