@@ -203,26 +203,56 @@ func _process(delta: float) -> void:
 		return
 	
 	if live_tut_active:
+		if live_tut_transitioning:
+			return
 		var dir = Input.get_axis("ui_left", "ui_right")
 		match live_tut_stage:
 			0:
-				if dir < 0.0:
-					live_moved_left = true
-				elif dir > 0.0:
-					live_moved_right = true
-				if live_moved_left and live_moved_right:
+				if dir != 0.0:
+					if dir < 0.0:
+						live_moved_left = true
+					else:
+						live_moved_right = true
+					live_walk_time += delta
+					var rem = max(0.0, 2.0 - live_walk_time)
+					if not (live_moved_left and live_moved_right):
+						live_tut_sub.text = "Try both left and right! (" + str(snapped(rem, 0.1))+ "s left)"
+					elif rem > 0.0:
+						live_tut_sub.text = "Keep walking around...(" + str(snapped(rem, 0.1)) + "s left)"
+				if live_moved_left and live_moved_right and live_walk_time >= 2.0:
 					advance_live_tut()
 			1:
-				if Input.is_action_just_pressed("Jump"):
-					advance_live_tut()
+				if $Player.is_on_floor():
+					live_was_jumping = false
+				elif $Player.velocity.y < -500.0 and not live_was_jumping:
+					live_was_jumping = true
+					live_action_count += 1
+					live_tut_sub.text = "Nice Jump! (" + str(live_action_count) + " / 2)"
+					if live_action_count >= 2:
+						advance_live_tut()
 			2:
-				if Input.is_action_just_pressed("Slide"):
-					advance_live_tut()
+				if not $Player.is_sliding:
+					live_was_sliding = false
+				elif not live_was_sliding:
+					live_was_sliding = true
+					live_action_count += 1
+					live_tut_sub.text = "yeaa nice slide! (" + str(live_action_count) + " / 2)"
+					if live_action_count >= 2:
+						advance_live_tut()
 			3:
-				if Input.is_action_just_pressed("Sprint"):
-					advance_live_tut()
+				if not $Player.is_running:
+					live_was_running = false
+				elif not live_was_running:
+					live_was_running = true
+					live_action_count += 1
+					live_tut_sub.text = "Speed boost! (" + str(live_action_count) + " / 2)"
+					if live_action_count >= 2:
+						advance_live_tut()
 		return
-	
+				
+				
+		
+		
 	if not game_active:
 		return
 	run_time += delta
@@ -965,6 +995,7 @@ func _on_pause_home_button_pressed() -> void:
 	game_active = false
 	$Timer.stop()
 	live_tut_active = false
+	live_tut_transitioning = false
 	if live_tut_banner and is_instance_valid(live_tut_banner):
 		live_tut_banner.queue_free()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1149,7 +1180,6 @@ func start_tutorial() -> void:
 		var tr = TextureRect.new()
 		tr.texture = bill_tex
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.size = Vector2(54, 44)
 		tr.position = Vector2(21, 6)
@@ -1280,7 +1310,10 @@ func start_tutorial() -> void:
 			"show_visuals": false,
 			"body": "Every dollar you gain per run is automatically deposited into your [color=#FFD43B]Bank[/color].",
 			"target": $ShopLayer/BankPill/MenuBankHud,
-			"pad_left": 38.0,
+			"pad_left": 48.0,
+			"pad_top": 10.0,
+			"pad_right": -26.0,
+			"pad_bottom":-14.0,
 			"card_pos": Vector2(vp.x - 620, 115)
 		},
 		{
@@ -1312,9 +1345,14 @@ func start_tutorial() -> void:
 		var target: Control = data["target"]
 		if target and is_instance_valid(target):
 			var r = target.get_global_rect().grow(8.0)
-			var extra_left: float= data["pad_left"]
+			var extra_left: float= data.get("pad_left", 0.0)
+			var extra_top: float = data.get("pad_top", 0.0)
+			var extra_right: float = data.get("pad_right", 0.0)
+			var extra_bottom: float = data.get("pad_bottom", 0.0)
 			r.position.x -= extra_left
-			r.size.x += extra_left
+			r.position.y -= extra_top
+			r.size.x += extra_left + extra_right
+			r.size.y += extra_top + extra_bottom
 			ring.visible= true
 			ring.position = r.position	
 			ring.size = r.size
@@ -1368,18 +1406,27 @@ func start_tutorial() -> void:
 	# live Interactive arena 
 	
 var live_tut_active: bool = false
+var live_tut_transitioning: bool = false
 var live_tut_stage: int = 0
 var live_tut_banner: PanelContainer
 var live_tut_title: Label
 var live_tut_sub: Label
 var live_moved_left: bool = false
 var live_moved_right: bool = false
+var live_walk_time: float = 0.0
+var live_action_count: int = 0
+var live_was_jumping: bool = false
+var live_was_sliding: bool = false
+var live_was_running: bool = false
 
 func start_live_controls_tutorial() -> void:
 	live_tut_active = true
+	live_tut_transitioning = false
 	live_tut_stage = 0
 	live_moved_left = false
 	live_moved_right = false
+	live_walk_time = 0.0
+	live_action_count = 0
 	$Player.speed_multiplayer = 1.0 + ((speed_level - 1) * 0.10)
 	
 	var vp = get_viewport().get_visible_rect().size
@@ -1430,6 +1477,10 @@ func start_live_controls_tutorial() -> void:
 func update_live_tut_prompt() -> void:
 	if not is_instance_valid(live_tut_banner):
 		return
+	live_action_count = 0
+	live_was_jumping = false
+	live_was_sliding = false
+	live_was_running = false
 	match live_tut_stage:
 		0:
 			live_tut_title.text = "PRESS [A / D] OR [← / →] TO WALK"
@@ -1449,12 +1500,20 @@ func update_live_tut_prompt() -> void:
 			spawn_practice_bill()
 			
 func advance_live_tut() -> void:
+	if live_tut_transitioning:
+		return
+	live_tut_transitioning = true
 	play_sfx(sfx_pickup, 1.05, 1.12, 0.0)
-	live_tut_stage += 1
 	live_tut_banner.pivot_offset = live_tut_banner.size / 2.0
 	live_tut_banner.scale = Vector2(1.06, 1.06)
 	var t = create_tween()
 	t.tween_property(live_tut_banner, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	
+	await get_tree().create_timer(0.45).timeout
+	if not live_tut_active:
+		return
+	live_tut_stage += 1
+	live_tut_transitioning = false
 	if live_tut_stage <= 4:
 		update_live_tut_prompt()
 	else:
@@ -1470,16 +1529,24 @@ func advance_live_tut() -> void:
 		
 func spawn_practice_bill() -> void:
 	var bill= taiyaki_scene.instantiate()
-	var px = clamp($Player/AnimatedSprite2D.global_position.x + 90.0, 180.0, 960.0)
+	var offset = 130.0 if live_action_count == 0 else -140.0
+	var px = clamp($Player/AnimatedSprite2D.global_position.x + offset, 180.0, 960.0)
 	bill.position = Vector2(px, -40.0)
-	bill.speed = 165.0
-	bill.sway_amount = 12.0
+	bill.speed = 175.0
+	bill.sway_amount = 14.0
 	bill.body_entered.connect(func(body: Node2D):
 		if not live_tut_active or live_tut_stage !=4:
 			return
 		if body.name == "Player":
 			bill.queue_free()
-			advance_live_tut()
+			live_action_count += 1
+			if live_action_count < 2:
+				play_sfx(sfx_pickup, 1.0, 1.05, 0.0)
+				live_tut_sub.text = "Niceee! Now catch one more big dawg! (1 /2)"
+				spawn_practice_bill()
+			else:
+				live_tut_sub.text = "yeaaaah! (2 / 2)"
+				advance_live_tut()
 		elif body.name == "Ground":
 			bill.queue_free()
 			live_tut_sub.text = "Missed! Dropping another one - Lock in!"
