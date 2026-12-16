@@ -1110,7 +1110,148 @@ func start_tutorial() -> void:
 		tr.position = Vector2(21, 6)
 		stage.add_child(tr)
 	))
-
+ # gold bar polygon
+	visual_row.add_child(make_tut_icon_box(custom_font, "+$3 GOLD", "Bonus Moneyyy!", Color("#FFD15C"), func(stage: Control):
+		var holder = Node2D.new()
+		holder.position = Vector2(48, 30)
+		stage.add_child(holder)
+		var border = Polygon2D.new()
+		border.polygon = PackedVector2Array[(Vector2(-23, -12), Vector2(23, -12), Vector2(30.5, 12), Vector2(30.5, 12)])
+		border.color = Color(0.45, 0.28, 0.02)
+		holder.add_child(border)
+		var body = Polygon2D.new()
+		body.polygon = PackedVector2Array([Vector2(-22, -11), Vector2(22, -11), Vector2(29, 11), Vector2(-29, 11)])
+		body.color = Color(0.95, 0.72, 0.08)
+		holder.add_child(body)
+		var top_face = Polygon2D.new()
+		top_face.polygon = PackedVector2Array([Vector2(-22, -11), Vector2(22, -11), Vector2(17, -4), Vector2(-17, -4)])
+		top_face.color = Color(1.0, 0.90, 0.28)
+		holder.add_child(top_face)
+	))
+	
+	#square warning
+	visual_row.add_child(make_tut_icon_box(custom_font, "BOMB", "Square ! locks on", Color("#FF5C5C"), func(stage: Control):
+		var sq_out = Polygon2D.new()
+		sq_out.polygon = PackedVector2Array([Vector2(-15, -15), Vector2(15, 15), Vector2(-15, 15)])
+		sq_out.color = Color(0.08, 0.08, 0.10)
+		sq_out.position = Vector2(26, 28)
+		stage.add_child(sq_fill)
+		var bang = Label.new()
+		bang.text = "!"
+		bang.position = Vector2(21, 13)
+		bang.add_theme_font_size_override("font_size", 20)
+		bang.add_theme_color_override("font_color", Color("#E01E1E"))
+		stage.add_child(bang)
+		
+		var bomb = Node2D.new()
+		bomb.position = Vector2(68, 32)
+		stage.add_child(bomb)
+		var pts = PackedVector2Array()
+		for i in range(16):
+			var a = (TAU / 16.0) * i
+			pts.append(Vector2(cos(a), sin(a)) * 13.0)
+		var sphere = Polygon2D.new()
+		sphere.polygon= pts
+		sphere.color = Color(0.18, 0.20, 0.25)
+		bomb.add_child(sphere)
+		var fuse = Polygon2D.new()
+		fuse.polygon = PackedVector2Array([Vector2(-1.5,-13), Vector2(1.5, -13), Vector2(2, -21)])
+		fuse.color = Color(0.82, 0.68, 0.42)
+		bomb.add_child(fuse)
+		var spk = Polygon2D.new()
+		spk.polygon = PackedVector2Array([Vector2(3, -24), Vector2(8, -21), Vector2(3, -18), Vector2(0, -21)])
+		spk.color = Color(1.0, 0.78, 0.15)
+		bomb.add_child(spk)
+	))
+	
+	#thief actual sprit
+	visual_row.add_child(make_tut_icon_box(custom_font, "THIEF", "Jump! Steals 50%", Color("#FF9F43"), func(stage: Control):
+		var temp_thief = thief_scene.instantiate()
+		var sf: SpriteFrames = temp_thief.get_node("AnimatedSprite2D").sprite_frames
+		var tex: Texture2D = sf.get_frame_texture("Run", 0) if sf and sf.has_animation("run") else null
+		temp_thief.queue_free()
+		if tex:
+			var tr = textureRect.new()
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.size = Vector2(54, 52)
+			tr.position = Vector2(21, 2)
+			stage.add_child(tr)
+	))
+	
+	var body_lbl = RichTextLabel.new()
+	body_lbl.bbcode_enabled = true
+	body_lbl.fit_content = true
+	body_lbl.scroll_active = false
+	if custom_font:
+		body_lbl.add_theme_font_override("normal_font", custom_font)
+	body_lbl.add_theme_font_size_override("normal_font_size", 18)
+	body_lbl.add_theme_color_override("default_color", Color("#EEF2F7"))
+	vbox.add_child(body_lbl)
+	
+	var next_btn = Button.new()
+	next_btn.custom_minimum_size = Vector2(210, 48)
+	next_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	if custom_font:
+		next_btn.add_theme_font_override("font", custom_font)
+	next_btn.add_theme_font_size_override("font_size", 20)
+	next_btn.add_theme_color_override("font_color", Color.WHITE)
+	next_btn.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
+	next_btn.add_theme_constant_override("outline_size", 4)
+	
+	var btn_col = Color("#2ECC71")
+	for state_name in ["normal", "hover", "pressed", "focus"]:
+		var sb = StyleBoxFlat.new()
+		sb.bg_color = btn_col.lightened(0.08) if state_name == "hover" else (btn_col.darkened(0.08) if state_name == "pressed" else btn_col)
+		sb.border_color = btn_col.darkened(0.42)
+		sb.set_border_width_all(2)
+		sb.border_width_bottom = 2 if state_name == "pressed" else 6
+		sb.set_corner_radius_all(12)
+		next_btn.dd_theme_stylebox_override(state_name, sb)
+	vbox.add_child(next_btn)
+	
+	var steps = [
+		{
+			"title": "CATCH CASH, DODGE DANGER",
+			"show_visuals": true,
+			"body": "Catch the falling money to ill your wallet. Let a bill go wasted to the ground or let a bomb land on you, you lose a heart!",
+			"target": null,
+			"card_pos": Vector2((vp.x - 580) * 0.5, (vp.y - 330) * 0.5)
+		},
+		{
+			"title": "YOUR BANK",
+			"show_visuals": false,
+			"body": "Every dollar you gain per run is automatically deposited into your [color=#FFD43B]Bank[/color].",
+			"target": $ShopLayer/BankPill/MenuBankHUD,
+			"card_pos": Vector2(vp.x - 620, 115)
+		},
+		{
+			"title": "UPGRADES & SKINS SHOP",
+			"show_visuals": false,
+			"body": "Spend your earned money in the [color=#FFD43B]Shop for character upgrades and new skins!",
+			"target": $StartScreen/CornerButtons/ShopButton,
+			"card_pos": Vector2(40, 125)
+		},
+		{
+			"title": "TRY THE CONTROLS!",
+			"show_visuals": false,
+			"body": "Press [color=#5CFF7A]START[/color] to drop into the arena and start moving, jumping, sliding and sprinting!",
+			"target": $StartScreen/VBocContainer/StartButton,
+			"card_pos": Vector2((vp.x - 580) * 0.5, 110)
+		}
+	]
+	
+	var render_step= func(idx: int):
+		var data = steps[idx]
+		step_lbl.text = "GUIDE (" + str(idx + 1) + " / " + str(steps.size()) + ")"
+		title_lbl.text = data["title"]
+		visual_row.visible = data["show_visuals"]
+		body_lbl.text = data["body"]
+		next_btn.text = "GOT IT!" if idx == steps.size() - 1 else "NEXT >"
+		
+		var target: Control = data["target"]
+		
 	
 			
 		
