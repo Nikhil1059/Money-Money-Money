@@ -1116,7 +1116,7 @@ func start_tutorial() -> void:
 		holder.position = Vector2(48, 30)
 		stage.add_child(holder)
 		var border = Polygon2D.new()
-		border.polygon = PackedVector2Array[(Vector2(-23, -12), Vector2(23, -12), Vector2(30.5, 12), Vector2(30.5, 12)])
+		border.polygon = PackedVector2Array([Vector2(-23, -12), Vector2(23, -12), Vector2(30.5, 12), Vector2(30.5, 12)])
 		border.color = Color(0.45, 0.28, 0.02)
 		holder.add_child(border)
 		var body = Polygon2D.new()
@@ -1135,6 +1135,11 @@ func start_tutorial() -> void:
 		sq_out.polygon = PackedVector2Array([Vector2(-15, -15), Vector2(15, 15), Vector2(-15, 15)])
 		sq_out.color = Color(0.08, 0.08, 0.10)
 		sq_out.position = Vector2(26, 28)
+		stage.add_child(sq_out)
+		var sq_fill = Polygon2D.new()
+		sq_fill.polygon = PackedVector2Array([Vector2(-12, -12), Vector2(12, -12), Vector2(12, 12), Vector2(-12 ,12)])
+		sq_fill.color = Color("#FFD43B")
+		sq_fill.position = Vector2(26, 28)
 		stage.add_child(sq_fill)
 		var bang = Label.new()
 		bang.text = "!"
@@ -1171,7 +1176,7 @@ func start_tutorial() -> void:
 		var tex: Texture2D = sf.get_frame_texture("Run", 0) if sf and sf.has_animation("run") else null
 		temp_thief.queue_free()
 		if tex:
-			var tr = textureRect.new()
+			var tr = TextureRect.new()
 			tr.texture = tex
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1251,6 +1256,185 @@ func start_tutorial() -> void:
 		next_btn.text = "GOT IT!" if idx == steps.size() - 1 else "NEXT >"
 		
 		var target: Control = data["target"]
+		if target and is_instance_valid(target):
+			var r = target.get_global_rect().grow(8.0)
+			ring.visible= true
+			ring.position = r.position
+			ring.size = r.size
+			
+			shade_top.position = Vector2.ZERO
+			shade_top.size = Vector2(vp.x, max(0.0, r.position.y))
+			
+			shade_bot.position = Vector2(0.0, r.end.y)
+			shade_bot.size = Vector2(max(0.0, r.position.x), r.size.y)
+			
+			shade_left.position = Vector2(0.0, r.position.y)
+			shade_left.size = Vector2(max(0.0, r.position.x), r.size.y)
+			
+			shade_right.position = Vector2(r.end.x, r.position.y)
+			shade_right.size = Vector2(max(0.0, vp.x - r.end.x), r.size.y)
+		else:
+			ring.visible = false
+			shade_top.position = Vector2.ZERO
+			shade_top.size = vp
+			shade_bot.size = Vector2.ZERO
+			shade_left.size = Vector2.ZERO
+			shade_right.size = Vector2.ZERO
+			
+		card.position = data["card_pos"]
+		card.pivot_offset = Vector2(290, 130)
+		card.scale = Vector2(0.92, 0.92)
+		var pop = create_tween()
+		pop.tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		
+	var finish_tutorial = func():
+		play_sfx(sfx_switch_1, 1.02, 1.08, 0.0)
+		if tut_overlay and is_instance_valid(tut_overlay):
+			tut_overlay.queue_free()
+			
+	skip_btn.pressed.connect(func():
+		tutorial_done = true
+		save_game()
+		finish_tutorial.call()
+	)
+	next_btn.pressed.connect(func():
+		play_sfx(sfx_switch_2, 0.98, 1.04, -1.0)
+		tut_step += 1
+		if tut_step >= steps.size():
+			finish_tutorial.call()
+		else:
+			render_step.call(tut_step)
+	)
+	
+	render_step.call(0)
+	
+	# live Interactive arena 
+	
+var live_tut_active: bool = false
+var live_tut_stage: int = 0
+var live_tut_banner: PanelContainer
+var live_tut_title: Label
+var live_tut_sub: Label
+var live_moved_left: bool = false
+var live_moved_right: bool = false
+
+func start_live_controls_tutorial() -> void:
+	live_tut_active = true
+	live_tut_stage = 0
+	live_moved_left = false
+	live_moved_right = false
+	$Player.speed_multiplayer = 1.0 + ((speed_level - 1) * 0.10)
+	
+	var vp = get_viewport().get_visible_rect().size
+	var custom_font = $LossLabel.get_theme_font("font")
+	
+	live_tut_banner = PanelContainer.new()
+	live_tut_banner.custom_minimum_size = Vector2(540, 0)
+	live_tut_banner.position = Vector2((vp.x - 540) * 0.5, 24)
+	live_tut_banner.z_index = 45
+	var sb = StyleBoxFlat.new()
+	sb.bg_color =Color(0.08, 0.10, 0.15, 0.90)
+	sb.border_color =Color("FFD43B")
+	sb.set_border_width_all(3)
+	sb.set_border_width_bottom = 6
+	sb.set_cornet_radius_all(14)
+	sb.content_margin_left = 22
+	sb.content_margin_right = 22
+	sb.content_margin_top = 22
+	sb.content_margin_bottom = 14
+	live_tut_banner.add_theme_stylebox_override("panel", sb)
+	$ShopLayer.add_child(live_tut_banner)
+	
+	var vb= VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 4)
+	live_tut_banner.add_child(vb)
+	
+	live_tut_title = Label.new()
+	live_tut_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if custom_font:
+		live_tut_title.add_theme_font_override("font", custom_font)
+	live_tut_title.add_theme_font_size_override("font_size", 22)
+	live_tut_title.add_theme_color_override("font_color", Color("#FFD43B"))
+	live_tut_title.add_theme_color_override("font_outline_color", Color.BLACK)
+	live_tut_title.add_theme_constant_override("outine_size", 4)
+	vb.add_child(live_tut_title)
+	
+	live_tut_sub = Label.new()
+	live_tut_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if custom_font:
+		live_tut_sub.add_theme_font_override("font", custom_font)
+	live_tut_sub.add_theme_font_size_override("font_size", 15)
+	live_tut_sub.add_theme_color_override("font_color", Color("#EEF2F7"))
+	vb.add_child(live_tut_sub)
+	
+	update_live_tut_prompt()
+	
+func update_live_tut_prompt() -> void:
+	if not is_instance_valid(live_tut_banner):
+		return
+	match live_tut_stage:
+		0:
+			live_tut_title.text = "PRESS [A / D] OR [← / →] TO WALK"
+			live_tut_sub.text = "Move around a bit to continue (1 / 5)"
+		1:
+			live_tut_title.text = "PRESS [W] / [↑] / [SPACE] TO JUMP"
+			live_tut_sub.text = "Jump around! you'll need it to catch the money (2 / 5)"
+		2:
+			live_tut_title.text = "PRESS [S] / [↓] / [CTRL] TO SLIDE"
+			live_tut_sub.text = "Slide around so you can dodge dangers and catch money easily (3 / 5)"
+		3:
+			live_tut_title.text = "TAP [SHIFT] WHILE MOVING TO SPRINT"
+			live_tut_sub.text = "Run around the arena for a brief moment to catch those unexpected drops (4 / 5)"
+		4:
+			live_tut_title.text = "CATCH THE PRACTICE BILL!"
+			live_tut_sub.text = "Grab it before it hits the floor! (5 / 5)"
+			spawn_practice_bill()
+			
+func advance_live_tut() -> void:
+	play_sfx(sfx_pickup, 1.05, 1.12, 0.0)
+	live_tut_stage += 1
+	live_tut_banner.pivot_offset = live_tut_banner.size / 2.0
+	live_tut_banner.scale = Vector2(1.06, 1.06)
+	var t = create_tween()
+	t.tween_property(live_tut_banner, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if live_tut_stage <= 4:
+		update_live_tut_prompt()
+	else:
+		live_tut_active = false
+		tutorial_done = true
+		save_game()
+		live_tut_title.text = "YOU'RE READY TO PLAY NOW!"
+		live_tut_sub.text = "Starting run..."
+		await get_tree().creae_timer(1.1).timeout
+		if is_instance_valid(live_tut_banner):
+			live_tut_banner.queue_free()
+		begin_normal_run()
+		
+func spawn_practice_bill() -> void:
+	var bill= taiyaki_scene.instantiate()
+	var px = clamp($Player/AnimatedSprite2D.global_position.x + 90.0, 180.0, 960.0)
+	bill.position = Vector2(px, -40.0)
+	bill.speed = 165.0
+	bill.sway_amount = 12.0
+	bill.body_entered.connect(func(body: Node2D):
+		if not live_tut_active or live_tut_stage !=4:
+			return
+		if body.name == "Player":
+			bill.queue_free()
+			advance_live_tut()
+		elif body.name == "Ground":
+			bill.queue_free()
+			live_tut_sub.text = "Missed! Dropping another one - Lock in!"
+			spawn_practice_bill()
+	)
+	add_child(bill)
+			
+		
+	
+
+	
+			
 		
 	
 			

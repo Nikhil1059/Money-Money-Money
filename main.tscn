@@ -819,8 +819,6 @@ corner_radius_bottom_left = 24
 
 [node name="Node" type="Node" unique_id=525450682]
 script = ExtResource("1_h2yge")
-debug_start_money = null
-debug_force_tutorial = null
 
 [node name="Background" type="TextureRect" parent="." unique_id=1808672081]
 texture_filter = 1
