@@ -177,14 +177,14 @@ func begin_normal_run() -> void:
 	score = 0
 	max_hearts = min(3 + heart_level, $HeartsContainer.get_child_count())
 	hearts = max_hearts
-	for i in range($HeartContainer.get_child_count()):
+	for i in range($HeartsContainer.get_child_count()):
 		var h = $HeartsContainer.get_child(i)
 		h.visible = i < max_hearts
 		h.texture = tex_heart_full
 	$MoneyHUD/ScoreColumn/Score.text = "0$"
 	$MoneyHUD/WalletMargin/WalletIcon.visible = true
 	$MoneyHUD/ScoreColumn/Score.visible = true
-	$HeartsContainer.visble = true
+	$HeartsContainer.visible = true
 	_on_timer_timeout()
 	$Timer.start()
 	$Player.speed_multiplayer = 1.0 + ((speed_level - 1) * 0.10)
@@ -200,6 +200,27 @@ func _process(delta: float) -> void:
 			demo_bill.position= Vector2(randf_range(60.0, 1092.0), -50)
 			demo_bill.add_to_group("demo_bills")
 			add_child(demo_bill)
+		return
+	
+	if live_tut_active:
+		var dir = Input.get_axis("ui_left", "ui_right")
+		match live_tut_stage:
+			0:
+				if dir < 0.0:
+					live_moved_left = true
+				elif dir > 0.0:
+					live_moved_right = true
+				if live_moved_left and live_moved_right:
+					advance_live_tut()
+			1:
+				if Input.is_action_just_pressed("Jump"):
+					advance_live_tut()
+			2:
+				if Input.is_action_just_pressed("Slide"):
+					advance_live_tut()
+			3:
+				if Input.is_action_just_pressed("Sprint"):
+					advance_live_tut()
 		return
 	
 	if not game_active:
@@ -952,7 +973,7 @@ func _on_pause_home_button_pressed() -> void:
 var tut_overlay: Control
 var tut_step: int = 0
 
-func make_tut_icon_box(custom_font: Font, label_text: String, sub_text: String, accent: Color, icon_builder: Callable) -> PanelContainer:
+func make_tut_icon_box(custom_font: Font, label_text: String, sub_text: String, accent:Color, icon_builder: Callable, show_heart_loss: bool = false) -> PanelContainer:
 	var box = PanelContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.custom_minimum_size = Vector2(126, 138)
@@ -988,16 +1009,38 @@ func make_tut_icon_box(custom_font: Font, label_text: String, sub_text: String, 
 	title.add_theme_color_override("font_color", accent)
 	vb.add_child(title)
 	
-	var sub = Label.new()
-	sub.text = sub_text
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if custom_font:
-		sub.add_theme_font_overrid("font", custom_font)
-	sub.add_theme_font_size_override("font_size", 12)
-	sub.add_theme_color_override("font_color", Color("#C9D2E3"))
-	vb.add_child(sub)
+	if show_heart_loss:
+		var sub_row = HBoxContainer.new()
+		sub_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		sub_row.add_theme_constant_override("separation", 4)
+		vb.add_child(sub_row)
+		
+		var sub = Label.new()
+		sub.text = sub_text
+		if custom_font:
+			sub.add_theme_font_override("font", custom_font)
+		sub.add_theme_font_size_override("font_size", 12)
+		sub.add_theme_color_override("font_color", Color("#C9D2E3"))
+		sub_row.add_child(sub)
+		
+		var heart_icon = TextureRect.new()
+		heart_icon.texture = tex_heart_full
+		heart_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		heart_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		heart_icon.custom_minimum_size= Vector2(16, 16)
+		sub_row.add_child(heart_icon)
+	else:
+		var sub = Label.new()
+		sub.text = sub_text
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if custom_font:
+			sub.add_theme_font_override("font", custom_font)
+		sub.add_theme_font_size_override("font_size", 12)
+		sub.add_theme_color_override("font_color", Color("#C9D2E3"))
+		vb.add_child(sub)
 	return box
+	
 	
 func start_tutorial() -> void:
 	if tut_overlay and is_instance_valid(tut_overlay):
@@ -1024,7 +1067,7 @@ func start_tutorial() -> void:
 	var shade_left = ColorRect.new()
 	var shade_right = ColorRect.new()
 	for s in [shade_top, shade_bot, shade_left, shade_right]:
-		s.color = Color(003, 0.04, 0.07, 0.78)
+		s.color = Color(0.03, 0.04, 0.07, 0.78)
 		s.mouse_filter = Control.MOUSE_FILTER_STOP
 		tut_overlay.add_child(s)
 		
@@ -1052,10 +1095,10 @@ func start_tutorial() -> void:
 	card_sb.set_corner_radius_all(18)
 	card_sb.shadow_color = Color(0, 0, 0, 0.65)
 	card_sb.shadow_size = 18
-	card_sb.shado_offset = Vector2(0, 8)
+	card_sb.shadow_offset = Vector2(0, 8)
 	card_sb.content_margin_left = 24
 	card_sb.content_margin_right = 24
-	card_sb.cnotent_margin_top = 18
+	card_sb.content_margin_top = 18
 	card_sb.content_margin_bottom = 20
 	card.add_theme_stylebox_override("panel", card_sb)
 	tut_overlay.add_child(card)
@@ -1089,34 +1132,36 @@ func start_tutorial() -> void:
 	if custom_font:
 		title_lbl.add_theme_font_override("font", custom_font)
 	title_lbl.add_theme_font_size_override("font_size", 25)
-	title_lbl.add_theme_color_override("font_color", Color("#FFD4B"))
+	title_lbl.add_theme_color_override("font_color", Color("#FFD43B"))
 	title_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
 	title_lbl.add_theme_constant_override("outline_size", 4)
+	vbox.add_child(title_lbl)
 	
 	var visual_row = HBoxContainer.new()
 	visual_row.add_theme_constant_override("separation", 10)
 	vbox.add_child(visual_row)
 	
 	#1 dollar bill
-	visual_row.add_child(make_tut_icon_box(custom_font, "+1$ BILL","Catch! Drop = -1 Heart", Color("#5CFF7A"), func(stage: Control):
+	visual_row.add_child(make_tut_icon_box(custom_font, "+$1 BILL", "Miss = -1", Color("#5CFF7A"), func(stage: Control):
 		var temp_bill = taiyaki_scene.instantiate()
 		var bill_tex: Texture2D = temp_bill.get_node("Sprite2D").texture
 		temp_bill.queue_free()
 		var tr = TextureRect.new()
 		tr.texture = bill_tex
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.size = Vector2(54, 44)
 		tr.position = Vector2(21, 6)
 		stage.add_child(tr)
-	))
+	, true))
  # gold bar polygon
 	visual_row.add_child(make_tut_icon_box(custom_font, "+$3 GOLD", "Bonus Moneyyy!", Color("#FFD15C"), func(stage: Control):
 		var holder = Node2D.new()
 		holder.position = Vector2(48, 30)
 		stage.add_child(holder)
 		var border = Polygon2D.new()
-		border.polygon = PackedVector2Array([Vector2(-23, -12), Vector2(23, -12), Vector2(30.5, 12), Vector2(30.5, 12)])
+		border.polygon = PackedVector2Array([Vector2(-23, -12), Vector2(23, -12), Vector2(30.5, 12), Vector2(-30.5, 12)])
 		border.color = Color(0.45, 0.28, 0.02)
 		holder.add_child(border)
 		var body = Polygon2D.new()
@@ -1132,7 +1177,7 @@ func start_tutorial() -> void:
 	#square warning
 	visual_row.add_child(make_tut_icon_box(custom_font, "BOMB", "Square ! locks on", Color("#FF5C5C"), func(stage: Control):
 		var sq_out = Polygon2D.new()
-		sq_out.polygon = PackedVector2Array([Vector2(-15, -15), Vector2(15, 15), Vector2(-15, 15)])
+		sq_out.polygon = PackedVector2Array([Vector2(-15, -15), Vector2(15, -15), Vector2(15, 15), Vector2(-15, 15)])
 		sq_out.color = Color(0.08, 0.08, 0.10)
 		sq_out.position = Vector2(26, 28)
 		stage.add_child(sq_out)
@@ -1143,9 +1188,14 @@ func start_tutorial() -> void:
 		stage.add_child(sq_fill)
 		var bang = Label.new()
 		bang.text = "!"
-		bang.position = Vector2(21, 13)
+		if custom_font:
+			bang.add_theme_font_override("font", custom_font)
 		bang.add_theme_font_size_override("font_size", 20)
-		bang.add_theme_color_override("font_color", Color("#E01E1E"))
+		bang.add_theme_color_override("font_color", Color("E01E1E"))
+		bang.size = Vector2(30, 30)
+		bang.position = Vector2(11, 13)
+		bang.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bang.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		stage.add_child(bang)
 		
 		var bomb = Node2D.new()
@@ -1173,7 +1223,7 @@ func start_tutorial() -> void:
 	visual_row.add_child(make_tut_icon_box(custom_font, "THIEF", "Jump! Steals 50%", Color("#FF9F43"), func(stage: Control):
 		var temp_thief = thief_scene.instantiate()
 		var sf: SpriteFrames = temp_thief.get_node("AnimatedSprite2D").sprite_frames
-		var tex: Texture2D = sf.get_frame_texture("Run", 0) if sf and sf.has_animation("run") else null
+		var tex: Texture2D = sf.get_frame_texture("Run", 0) if sf and sf.has_animation("Run") else null
 		temp_thief.queue_free()
 		if tex:
 			var tr = TextureRect.new()
@@ -1213,36 +1263,40 @@ func start_tutorial() -> void:
 		sb.set_border_width_all(2)
 		sb.border_width_bottom = 2 if state_name == "pressed" else 6
 		sb.set_corner_radius_all(12)
-		next_btn.dd_theme_stylebox_override(state_name, sb)
+		next_btn.add_theme_stylebox_override(state_name, sb)
 	vbox.add_child(next_btn)
 	
 	var steps = [
 		{
 			"title": "CATCH CASH, DODGE DANGER",
 			"show_visuals": true,
-			"body": "Catch the falling money to ill your wallet. Let a bill go wasted to the ground or let a bomb land on you, you lose a heart!",
+			"body": "Catch the falling money to fill your wallet. Let a bill go wasted to the ground or let a bomb land on you, you lose a heart!",
 			"target": null,
+			"pad_left": 0.0,
 			"card_pos": Vector2((vp.x - 580) * 0.5, (vp.y - 330) * 0.5)
 		},
 		{
 			"title": "YOUR BANK",
 			"show_visuals": false,
 			"body": "Every dollar you gain per run is automatically deposited into your [color=#FFD43B]Bank[/color].",
-			"target": $ShopLayer/BankPill/MenuBankHUD,
+			"target": $ShopLayer/BankPill/MenuBankHud,
+			"pad_left": 38.0,
 			"card_pos": Vector2(vp.x - 620, 115)
 		},
 		{
 			"title": "UPGRADES & SKINS SHOP",
 			"show_visuals": false,
-			"body": "Spend your earned money in the [color=#FFD43B]Shop for character upgrades and new skins!",
+			"body": "Spend your earned money in the [color=#FFD43B]Shop[/color] for character upgrades and new skins!",
 			"target": $StartScreen/CornerButtons/ShopButton,
+			"pad_left": 0.0,
 			"card_pos": Vector2(40, 125)
 		},
 		{
 			"title": "TRY THE CONTROLS!",
 			"show_visuals": false,
 			"body": "Press [color=#5CFF7A]START[/color] to drop into the arena and start moving, jumping, sliding and sprinting!",
-			"target": $StartScreen/VBocContainer/StartButton,
+			"target": $StartScreen/VBoxContainer/StartButton,
+			"pad_left": 0.0,
 			"card_pos": Vector2((vp.x - 580) * 0.5, 110)
 		}
 	]
@@ -1258,15 +1312,18 @@ func start_tutorial() -> void:
 		var target: Control = data["target"]
 		if target and is_instance_valid(target):
 			var r = target.get_global_rect().grow(8.0)
+			var extra_left: float= data["pad_left"]
+			r.position.x -= extra_left
+			r.size.x += extra_left
 			ring.visible= true
-			ring.position = r.position
+			ring.position = r.position	
 			ring.size = r.size
 			
 			shade_top.position = Vector2.ZERO
 			shade_top.size = Vector2(vp.x, max(0.0, r.position.y))
 			
 			shade_bot.position = Vector2(0.0, r.end.y)
-			shade_bot.size = Vector2(max(0.0, r.position.x), r.size.y)
+			shade_bot.size = Vector2(vp.x, max(0.0, vp.y - r.end.y))
 			
 			shade_left.position = Vector2(0.0, r.position.y)
 			shade_left.size = Vector2(max(0.0, r.position.x), r.size.y)
@@ -1336,8 +1393,8 @@ func start_live_controls_tutorial() -> void:
 	sb.bg_color =Color(0.08, 0.10, 0.15, 0.90)
 	sb.border_color =Color("FFD43B")
 	sb.set_border_width_all(3)
-	sb.set_border_width_bottom = 6
-	sb.set_cornet_radius_all(14)
+	sb.border_width_bottom = 6
+	sb.set_corner_radius_all(14)
 	sb.content_margin_left = 22
 	sb.content_margin_right = 22
 	sb.content_margin_top = 22
@@ -1357,7 +1414,7 @@ func start_live_controls_tutorial() -> void:
 	live_tut_title.add_theme_font_size_override("font_size", 22)
 	live_tut_title.add_theme_color_override("font_color", Color("#FFD43B"))
 	live_tut_title.add_theme_color_override("font_outline_color", Color.BLACK)
-	live_tut_title.add_theme_constant_override("outine_size", 4)
+	live_tut_title.add_theme_constant_override("outline_size", 4)
 	vb.add_child(live_tut_title)
 	
 	live_tut_sub = Label.new()
@@ -1406,7 +1463,7 @@ func advance_live_tut() -> void:
 		save_game()
 		live_tut_title.text = "YOU'RE READY TO PLAY NOW!"
 		live_tut_sub.text = "Starting run..."
-		await get_tree().creae_timer(1.1).timeout
+		await get_tree().create_timer(1.1).timeout
 		if is_instance_valid(live_tut_banner):
 			live_tut_banner.queue_free()
 		begin_normal_run()
