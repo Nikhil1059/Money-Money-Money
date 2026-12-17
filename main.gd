@@ -623,7 +623,7 @@ func save_game() -> void:
 	cfg.set_value("settings", "screen_shake", screen_shake_enabled)
 	cfg.set_value("leaderboard", "player_name", player_name)
 	cfg.set_value("leaderboard","player_id", player_id)
-	cfg.set_value("leaderboard", "best_score", 0)
+	cfg.set_value("leaderboard", "best_score", best_score)
 	cfg.save(SAVE_PATH)
 	
 func load_game() -> void:
@@ -642,6 +642,9 @@ func load_game() -> void:
 		sfx_volume = cfg.get_value("settings", "sfx_volume", 1.0)
 		sfx_muted = cfg.get_value("settings", "sfx_muted", false)
 		screen_shake_enabled = cfg.get_value("settings", "screen_shake", true)
+		player_name = cfg.get_value("leaderboard", "player_name", "")
+		player_id = cfg.get_value("leaderboard", "player_id", "")
+		best_score = cfg.get_value("leaderboard", "best_score", 0)
 		
 	if player_id == "":
 		player_id = str(randi()) + "-" + str(int(Time.get_unix_time_from_system()))
@@ -1820,7 +1823,7 @@ func setup_leaderboard_ui() -> void:
 	var style_btn = func(btn: Button, col: Color, min_size: Vector2, font_sz: int = 18):
 		btn.custom_minimum_size = min_size
 		if custom_font:
-			btn.add_theme_font_size_override("font", custom_font)
+			btn.add_theme_font_override("font", custom_font)
 		btn.add_theme_font_size_override("font_size", font_sz)
 		btn.add_theme_color_override("font_color", Color.WHITE)
 		btn.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
@@ -1840,7 +1843,7 @@ func setup_leaderboard_ui() -> void:
 	lb_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	style_btn.call(lb_btn, Color("#3B82F6"), Vector2(220, 46), 19)
 	start_vbox.add_child(lb_btn)
-	start_vbox.move_child(lb_btn, $StartScreen/VboxContainer/StartButton.get_index()+1)
+	start_vbox.move_child(lb_btn, $StartScreen/VBoxContainer/StartButton.get_index()+1)
 	lb_btn.pressed.connect(_on_leaderboard_button_pressed)
 	
 	#backdrop
@@ -1911,7 +1914,7 @@ func setup_leaderboard_ui() -> void:
 		if cleaned != "":
 			player_name = cleaned
 			save_game()
-			play_sfx(sfx_switch_2), 0.98, 1.04, -1.0)
+			play_sfx(sfx_switch_2, 0.98, 1.04, -1.0)
 			if best_score > 0:
 				await submit_high_score(best_score)
 			refresh_leaderboard()
@@ -1921,7 +1924,7 @@ func setup_leaderboard_ui() -> void:
 	
 	lb_status_lbl = Label.new()
 	lb_status_lbl.text = "Your Best: $" + str(best_score)
-	lb_status_lbl.horizontal_alignment = HORIZONTAL_ALIGHNMENT_CENTER
+	lb_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if custom_font:
 		lb_status_lbl.add_theme_font_override("font",custom_font)
 	lb_status_lbl.add_theme_font_size_override("font_size", 14)
@@ -1934,7 +1937,7 @@ func setup_leaderboard_ui() -> void:
 	
 	lb_list = VBoxContainer.new()
 	lb_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	Llb.list.add_theme_constant_override("separation", 6)
+	lb_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(lb_list)
 	
 	var close_btn = Button.new()
@@ -1945,7 +1948,7 @@ func setup_leaderboard_ui() -> void:
 		play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 		lb_backdrop.visible = false
 		lb_panel.visible = false
-		$StartScreen/VboContainer.visible = true
+		$StartScreen/VBoxContainer.visible = true
 		$StartScreen/CornerButtons.visible = true
 		$ShopLayer/BankPill.visible = true
 		
@@ -1972,68 +1975,91 @@ func submit_high_score(new_best: int) -> void:
 		new_best,
 		{ display_name = player_name }
 	)
-	f res and res_entry != null and res.updated and is_instance_valid(lb_status_lbl):
+	if res and res.entry != null and res.updated and is_instance_valid(lb_status_lbl):
 		lb_status_lbl.text = "Your Best: $" + str(best_score) + "  •  New Highscore!"
 		
-	func refresh_leaderboard() -> void:
-		for child in lb_list.get_children():
-			child.queue_free()
-		var custom_font = $LossLabel.get_theme_font("font")
-		
-		var options := Talo.leaderboards.GetEntriesOptions.new()
-		options.page = 0
-		var res := await Talo.leaderboards.get_entries(LB_INTERNAL_NAME, options)
-		
-		if not is_instance_valid(res):
-			lb_status_lbl.text = "Failed loading leaderboard. Check connection or key."
+func refresh_leaderboard() -> void:
+	for child in lb_list.get_children():
+		child.queue_free()
+	var custom_font = $LossLabel.get_theme_font("font")
+	
+	var options := Talo.leaderboards.GetEntriesOptions.new()
+	options.page = 0
+	var res := await Talo.leaderboards.get_entries(LB_INTERNAL_NAME, options)
+	
+	if not is_instance_valid(res):
+		lb_status_lbl.text = "Failed loading leaderboard. Check connection or key."
 		return
-			
-		var entries := res.entries
-		if entries.is_empty():
-			car empty_lbl = Label.new()
-			empty_lbl.text = "No scores yet - be the first!"
-			empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			if custom_font:
-				empty_lbl.add_theme_font_override("font", custom_font)
-			empty_lbl.add_theme_font_size_override("font_size", 16)
-			empty_lbl.add_theme_color_override("font_color", Color("#9AA5B8"))
-			lb_list.add_child(empty_lbl)
-			lb_status_lbl.text = "Your Best: $" + str(best_score)
-			return
-			
-		for i in range(entries.size()):
-			for i >=10:
-				break
-			var entry: TaloLeaderboardEntry = entries[i]
-			var rank := i + 1
-			var display_name: String = entry.get_prop("display_name", "Player")
-			var is_me: bool = (entry.player_alias != null and entry.player_alias.indentifier == player_id)
-			
-			var row_panel = PanelContainer.new()
-			var row_sb = StyleBoxFlat.new()
-			row_sb.bg_color = Color("#243047") if is_me else Color("#1e2536")
-			row_sb.border_color = Color("#FFD43B") if is me else Color("#2c364d")
-			row_sb.set_border_width_all(2 if is_me else 1)
-			row_sb.set_corner_radius_all(8)
-			row_sb.content_margin_left = 12
-			row_sb.content_margin_right = 12
-			row_sb.content_margin_top = 8
-			row_sb.content_margin_bottom = 8
-			row_panel.add_theme_stylebox_override("panel", row_sb)
-			
-			var row = HBoxContainer.new()
-			row.add_theme_constant_override("separation", 10)
-			row_panel.add_child(row)
-			
-			var rank_lbl = Label.new()
-			rank_lbl.text = "#" + str(rank)
-			rank_lbl.custom_minimum_size = Vector2(40, 0)
-			if custom_font:
-				rank_lbladd_theme_font
-			
-			
-			
 		
+	var entries := res.entries
+	if entries.is_empty():
+		var empty_lbl = Label.new()
+		empty_lbl.text = "No scores yet - be the first!"
+		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if custom_font:
+			empty_lbl.add_theme_font_override("font", custom_font)
+		empty_lbl.add_theme_font_size_override("font_size", 16)
+		empty_lbl.add_theme_color_override("font_color", Color("#9AA5B8"))
+		lb_list.add_child(empty_lbl)
+		lb_status_lbl.text = "Your Best: $" + str(best_score)
+		return
+		
+	for i in range(entries.size()):
+		if i >=10:
+			break
+		var entry: TaloLeaderboardEntry = entries[i]
+		var rank := i + 1
+		var display_name: String = entry.get_prop("display_name", "Player")
+		var is_me: bool = (entry.player_alias != null and entry.player_alias.identifier == player_id)
+		
+		var row_panel = PanelContainer.new()
+		var row_sb = StyleBoxFlat.new()
+		row_sb.bg_color = Color("#243047") if is_me else Color("#1e2536")
+		row_sb.border_color = Color("#FFD43B") if is_me else Color("#2c364d")
+		row_sb.set_border_width_all(2 if is_me else 1)
+		row_sb.set_corner_radius_all(8)
+		row_sb.content_margin_left = 12
+		row_sb.content_margin_right = 12
+		row_sb.content_margin_top = 8
+		row_sb.content_margin_bottom = 8
+		row_panel.add_theme_stylebox_override("panel", row_sb)
+		
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row_panel.add_child(row)
+		
+		var rank_lbl = Label.new()
+		rank_lbl.text = "#" + str(rank)
+		rank_lbl.custom_minimum_size = Vector2(40, 0)
+		if custom_font:
+			rank_lbl.add_theme_font_override("font", custom_font)
+		rank_lbl.add_theme_font_size_override("font_size", 16)
+		rank_lbl.add_theme_color_override("font_color", Color("#FFD43B") if rank <= 3 else Color("#9AA5B8"))
+		row.add_child(rank_lbl)
+		
+		var name_lbl = Label.new()
+		name_lbl.text = display_name
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if custom_font:
+			name_lbl.add_theme_font_override("font", custom_font)
+		name_lbl.add_theme_font_size_override("font_size", 16)
+		name_lbl.add_theme_color_override("font_color", Color("#FFD43B") if is_me else Color("#EEF2F7"))
+		row.add_child(name_lbl)
+		var score_lbl = Label.new()
+		score_lbl.text = "$" + str(int(entry.score))
+		if custom_font:
+			score_lbl.add_theme_font_override("font", custom_font)
+		score_lbl.add_theme_font_size_override("font_size", 16)
+		score_lbl.add_theme_color_override("font_color", Color("#5CFF7A"))
+		row.add_child(score_lbl)
+		
+		lb_list.add_child(row_panel)
+	
+	lb_status_lbl.text = "Your Best: $" + str(best_score) + "  •  Top " + str(min(10, entries.size()))
+		
+		
+		
+	
 
 			
 		
