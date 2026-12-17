@@ -23,6 +23,25 @@ const SAVE_PATH := "user://savegame.save"
 @export var debug_start_money: int = 1200
 @export var debug_force_tutorial: bool = false
 var tutorial_done: bool = false
+var music_volume: float = 1.0
+var music_muted: bool = false
+var sfx_volume: float = 1.0
+var sfx_muted: bool = false
+var screen_shake_enabled: bool = true
+
+func get_music_target_db(paused_duck: bool = false) -> float:
+	if music_muted or music_volume <= 0.001:
+		return -80.0
+	var base_db: float = -14.0 if paused_duck else -4.0
+	return base_db + linear_to_db(clamp(music_volume, 0.001, 1.0))
+	
+func apply_music_volume() -> void:
+	var target_db = get_music_target_db(get_tree().paused)
+	if menu_bg_player and menu_bg_player.playing:
+		menu_bg_player.volume_db = target_db
+	if game_bg_player and game_bg_player.playing:
+		game_bg_player.volume_db = target_db
+		
 var bank_money: int = 0
 var speed_level: int = 1
 var magnet_level: int = 0
@@ -59,7 +78,7 @@ var sfx_switch_2 = preload("res://Audio/2.ogg")
 var sfx_lose_heart = preload("res://Audio/lose_heart.wav")
 
 func play_sfx(stream: AudioStream, pitch_min: float = 1.0, pitch_max: float = 1.0, vol_db: float = 0.0) -> void:
-	if not stream:
+	if not stream or sfx_muted or sfx_volume <= 0.001:
 		return
 	var player = AudioStreamPlayer.new()
 	player.stream =stream
@@ -156,6 +175,8 @@ func _ready() -> void:
 	add_child(game_bg_player)
 	
 	menu_bg_player.play()
+	apply_music_volume()
+	polish_settings_menu()
 	
 	if debug_force_tutorial or not tutorial_done:
 		await get_tree().create_timer(0.45).timeout
@@ -586,6 +607,11 @@ func save_game() -> void:
 	cfg.set_value("skins", "unlocked_skins", unlocked_skins)
 	cfg.set_value("skins", "equipped_skin", equipped_skin)
 	cfg.set_value("tutorial", "done", tutorial_done)
+	cfg.set_value("settings", "music_volume", music_volume)
+	cfg.set_value("settings", "music_muted". music_muted)
+	cfg.set_value("settings", "sfx_volume", sfx_volume)
+	cfg.set_value("settings", "sx_muted", sfx_muted)
+	cfg.set_value("settings", "screen_shake", screen_shake_enabled)
 	cfg.save(SAVE_PATH)
 	
 func load_game() -> void:
@@ -599,6 +625,11 @@ func load_game() -> void:
 		if not (1 in unlocked_skins): unlocked_skins.append(1)
 		equipped_skin = cfg.get_value("skins", "equipped_skin", 0)
 		tutorial_done = cfg.get_value("tutorial", "done", false)
+		music_volume = cfg.get_value("settings", "music_volume", 1.0)
+		music_muted = cfg.get_value("settings", "music_muted", false)
+		sfx_volume = cfg.get_value("settings", "sfx_volume", 1.0)
+		sfx_muted = cfg.get_value("settings", "sfx_muted", false)
+		screen_shake_enabled = cfg.get_value("settings", "screen_shake", true)
 		
 	if debug_start_money > 0:
 		bank_money = debug_start_money
@@ -688,14 +719,20 @@ func _on_settings_button_pressed() -> void:
 	$ShopLayer/BankPill/MenuBankHud.visible = false
 	$ShopLayer/BankPill.visible = false
 	open_panel_from_button($ShopLayer/SettingsPanel, $StartScreen/CornerButtons/SettingsButton)
+	settings_backdrop()
+	if settings_backdrop:
+		settings_backdrop.visible = false
 	
 func _on_close_settings_button_pressed() -> void:
 	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
+	if settings_backdrop:
+		settings_backdrop.visible = false
 	await close_panel_to_button($ShopLayer/	SettingsPanel, $StartScreen/CornerButtons/SettingsButton)
 	$StartScreen/VBoxContainer.visible = true
 	$StartScreen/CornerButtons.visible = true
 	$ShopLayer/BankPill/MenuBankHud.visible = true
 	$ShopLayer/BankPill.visible = true
+	settings_backdrop()
 	
 func _on_shop_button_pressed() -> void:
 	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
@@ -800,6 +837,8 @@ func _on_mute_toggle_button_toggled(toggled_on: bool) -> void:
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), toggled_on)
 	
 func shake_screen(intensity: float = 8.0, duration: float = 0.22) -> void:
+	if not screen_shake_enabled:
+		return
 	var cam: Camera2D = $Camera2D
 	var steps = int(duration / 0.03)
 	var tween = create_tween()
@@ -841,7 +880,7 @@ func switch_music(to_gameplay: bool) -> void:
 		fade_in.volume_db = -40.0
 		fade_in.play()
 	var tween = create_tween().set_parallel(true)
-	tween.tween_property(fade_in, "volume_db", -4.0, 0.45)
+	tween.tween_property(fade_in, "volume_db", get_music_target_db(false), 0.45)
 	tween.tween_property(fade_out, "volume_db", -45.0, 0.45)
 	tween.chain().tween_callback(fade_out.stop)
 	
@@ -967,7 +1006,7 @@ func toggle_pause() -> void:
 		panel.visible = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if game_bg_player and game_bg_player.playing:
-			game_bg_player.volume_db = -14.0
+			game_bg_player.volume_db = get_music_target_db(true)
 		panel.pivot_offset = panel.size / 2.0
 		panel.scale = Vector2(0.85, 0.85)
 		panel.modulate.a = 0.0
@@ -985,11 +1024,11 @@ func _on_resume_button_pressed() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	if game_bg_player and game_bg_player.playing:
-		game_bg_player.volume_db = -4.0
+		game_bg_player.volume_db = get_music_target_db(false)
 			
 func _on_pause_home_button_pressed() -> void:
 	$ShopLayer/PausePanel.visible = false
-	if pause_backdrop:
+	if pause_backdrop
 		pause_backdrop.visible = false
 	get_tree().paused = false
 	game_active = false
