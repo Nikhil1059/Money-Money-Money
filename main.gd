@@ -29,6 +29,10 @@ var sfx_volume: float = 1.0
 var sfx_muted: bool = false
 var screen_shake_enabled: bool = true
 
+var player_name: String = ""
+var player_id: String = ""
+var best_score: int = 0
+
 func get_music_target_db(paused_duck: bool = false) -> float:
 	if music_muted or music_volume <= 0.001:
 		return -80.0
@@ -82,7 +86,7 @@ func play_sfx(stream: AudioStream, pitch_min: float = 1.0, pitch_max: float = 1.
 		return
 	var player = AudioStreamPlayer.new()
 	player.stream =stream
-	player.volume_db = vol_db
+	player.volume_db = vol_db + linear_to_db(clamp(sfx_volume, 0.001, 1.0))
 	player.pitch_scale = randf_range(pitch_min, pitch_max)
 	player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(player)
@@ -177,6 +181,7 @@ func _ready() -> void:
 	menu_bg_player.play()
 	apply_music_volume()
 	polish_settings_menu()
+	setup_leaderboard_ui()
 	
 	if debug_force_tutorial or not tutorial_done:
 		await get_tree().create_timer(0.45).timeout
@@ -518,6 +523,10 @@ func lose_heart() -> void:
 			$Player.game_over = true
 			bank_money += score
 			save_game()
+			if score > best_score:
+				best_score = score
+				save_game()
+				submit_high_score(best_score)
 			update_shop_ui()
 			%CollectedValueLabel.text = "$" + str(score)
 			%BankValueLabel.text = "$" + format_money(bank_money)
@@ -608,9 +617,9 @@ func save_game() -> void:
 	cfg.set_value("skins", "equipped_skin", equipped_skin)
 	cfg.set_value("tutorial", "done", tutorial_done)
 	cfg.set_value("settings", "music_volume", music_volume)
-	cfg.set_value("settings", "music_muted". music_muted)
+	cfg.set_value("settings", "music_muted", music_muted)
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
-	cfg.set_value("settings", "sx_muted", sfx_muted)
+	cfg.set_value("settings", "sfx_muted", sfx_muted)
 	cfg.set_value("settings", "screen_shake", screen_shake_enabled)
 	cfg.save(SAVE_PATH)
 	
@@ -719,10 +728,9 @@ func _on_settings_button_pressed() -> void:
 	$ShopLayer/BankPill/MenuBankHud.visible = false
 	$ShopLayer/BankPill.visible = false
 	open_panel_from_button($ShopLayer/SettingsPanel, $StartScreen/CornerButtons/SettingsButton)
-	settings_backdrop()
 	if settings_backdrop:
-		settings_backdrop.visible = false
-	
+		settings_backdrop.visible = true
+		
 func _on_close_settings_button_pressed() -> void:
 	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 	if settings_backdrop:
@@ -732,7 +740,6 @@ func _on_close_settings_button_pressed() -> void:
 	$StartScreen/CornerButtons.visible = true
 	$ShopLayer/BankPill/MenuBankHud.visible = true
 	$ShopLayer/BankPill.visible = true
-	settings_backdrop()
 	
 func _on_shop_button_pressed() -> void:
 	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
@@ -992,7 +999,206 @@ func polish_pause_menu() -> void:
 	house_icon.color = Color.WHITE
 	house_icon.position = Vector2(62, 25)
 	home_btn.add_child(house_icon)
+	
+var settings_backdrop : ColorRect
+
+func polish_settings_menu() -> void:
+	var panel: PanelContainer = $ShopLayer/SettingsPanel
+	var custom_font = $LossLabel.get_theme_font("font")
+	
+	#Dimmed backdrop
+	settings_backdrop = ColorRect.new()
+	settings_backdrop.visible = false
+	settings_backdrop.color = Color(0.04, 0.05, 0.08, 0.65)
+	settings_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$ShopLayer.add_child(settings_backdrop)
+	$ShopLayer.move_child(settings_backdrop, panel.get_index())
+	
+	#Card styling matching Pause & Tutorial panels
+	panel.custom_minimum_size = Vector2(460, 360)
+	panel.size = Vector2(460, 360)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -230
+	panel.offset_top = -180
+	panel.offset_right = 230
+	panel.offset_bottom = 180
+	
+	var card_sb = StyleBoxFlat.new()
+	card_sb.bg_color = Color("#161b26")
+	card_sb.border_color = Color("#FFD43B")
+	card_sb.set_border_width_all(3)
+	card_sb.border_width_bottom = 8
+	card_sb.set_corner_radius_all(18)
+	card_sb.shadow_color = Color(0, 0, 0, 0.6)
+	card_sb.shadow_size = 18
+	card_sb.shadow_offset = Vector2(0, 8)
+	card_sb.content_margin_left = 26
+	card_sb.content_margin_right = 26
+	card_sb.content_margin_top = 20
+	card_sb.content_margin_bottom = 22
+	panel.add_theme_stylebox_override("panel", card_sb)
+	
+	#reuse vboxcontainer for the close button signal
+	var vbox: VBoxContainer = panel.find_children("*", "VBoxContainer", true, false)[0]
+	var close_btn: Button = null
+	for child in vbox.get_children():
+		if child is Button and "close" in child.name.to_lower():
+			close_btn = child
+			vbox.remove_child(child)
+			continue
+		child.queue_free()
+		
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 16)
+	
+	#Title
+	var title = Label.new()
+	title.text = "SETTINGS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if custom_font:
+		title.add_theme_font_override("font", custom_font)
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", Color("#FFD43B"))
+	title.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
+	title.add_theme_constant_override("outline_size", 5)
+	vbox.add_child(title)
+	
+	# button styling
+	var style_btn = func(btn: Button, col: Color, min_size: Vector2):
+		btn.custom_minimum_size = min_size
+		if custom_font:
+			btn.add_theme_font_override("font", custom_font)
+		btn.add_theme_font_size_override("font_size", 16)
+		btn.add_theme_color_override("font_color", Color.WHITE)
+		btn.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
+		btn.add_theme_constant_override("outline_size", 3)
+		for state_name in ["normal", "hover", "pressed", "focus"]:
+			var sb = StyleBoxFlat.new()
+			sb.bg_color = col.lightened(0.08) if state_name == "hover" else (col.darkened(0.08) if state_name == "pressed" else col)
+			sb.border_color = col.darkened(0.42)
+			sb.set_border_width_all(2)
+			sb.border_width_bottom = 2 if state_name == "pressed" else 5
+			sb.set_corner_radius_all(10)
+			btn.add_theme_stylebox_override(state_name, sb)
 			
+	# volume slider and mute btn
+	var add_volume_row = func(label_text: String, initial_val: float, initial_muted: bool, on_val_change: Callable, on_mute_toggle: Callable):
+		var group = VBoxContainer.new()
+		group.add_theme_constant_override("separation", 6)
+		vbox.add_child(group)
+		
+		var top = HBoxContainer.new()
+		group.add_child(top)
+		
+		var lbl = Label.new()
+		lbl.text = label_text + " (" + str(int(round(initial_val * 100))) + "%)"
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if custom_font:
+			lbl.add_theme_font_override("font", custom_font)
+		lbl.add_theme_font_size_override("font_size", 18)
+		lbl.add_theme_color_override("font_color", Color("EEF2F7"))
+		top.add_child(lbl)
+		
+		var mute_btn = Button.new()
+		mute_btn.text = "MUTED" if initial_muted else "ON"
+		style_btn.call(mute_btn, Color("#E85D4A") if initial_muted else Color("#2ECC71"), Vector2(88, 34))
+		top.add_child(mute_btn)
+		
+		var slider = HSlider.new()
+		slider.min_value = 0.0
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.value = initial_val
+		slider.editable = not initial_muted
+		slider.custom_minimum_size = Vector2(0, 24)
+		
+		var track_sb = StyleBoxFlat.new()
+		track_sb.bg_color = Color("#252D40")
+		track_sb.set_corner_radius_all(5)
+		track_sb.content_margin_top = 5
+		track_sb.content_margin_bottom = 5
+		slider.add_theme_stylebox_override("slider", track_sb)
+		
+		var fill_sb = StyleBoxFlat.new()
+		fill_sb.bg_color = Color("#FFD43B")
+		fill_sb.set_corner_radius_all(5)
+		slider.add_theme_stylebox_override("grabber_area", fill_sb)
+		slider.add_theme_stylebox_override("grabber_area_highlight", fill_sb)
+		group.add_child(slider)
+		
+		slider.value_changed.connect(func(v: float):
+			on_val_change.call(v)
+			lbl.text = label_text + " (" + str(int(round(v * 100))) + "%)"
+			save_game()
+		)
+		slider.drag_ended.connect(func(changed:bool):
+			if changed and label_text == "SFX":
+				play_sfx(sfx_pickup, 0.98, 1.04, -1.0)
+		)
+		mute_btn.pressed.connect(func():
+			var is_now_muted: bool = on_mute_toggle.call()
+			mute_btn.text = "MUTED" if is_now_muted else "ON"
+			style_btn.call(mute_btn, Color("#E85D4A") if is_now_muted else Color("#2ECC71"), Vector2(88, 34))
+			slider.editable = not is_now_muted
+			save_game()
+			play_sfx(sfx_switch_2, 0.96, 1.05, -1.0)
+		)
+		
+	#1. musiv volume and mute
+	add_volume_row.call("Music", music_volume, music_muted,
+		func(v: float):
+			music_volume = v
+			apply_music_volume(),
+		func() -> bool:
+			music_muted = not music_muted
+			apply_music_volume()
+			return music_muted
+	
+	)
+	
+	#2. sfx volume and mute
+	add_volume_row.call("SFX", sfx_volume, sfx_muted,
+		func(v: float):
+			sfx_volume = v,
+		func() -> bool:
+			sfx_muted = not sfx_muted
+			return sfx_muted
+	)
+	
+	#3 shake toggle
+	var shake_row = HBoxContainer.new()
+	vbox.add_child(shake_row)
+	
+	var shake_lbl = Label.new()
+	shake_lbl.text = "Camera Shake"
+	shake_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if custom_font:
+		shake_lbl.add_theme_font_override("font", custom_font)
+	shake_lbl.add_theme_font_size_override("font_size", 18)
+	shake_lbl.add_theme_color_override("font_color", Color("#EEF2F7"))
+	shake_row.add_child(shake_lbl)
+	
+	var shake_btn = Button.new()
+	shake_btn.text = "ON" if screen_shake_enabled else "OFF"
+	style_btn.call(shake_btn, Color("#2ECC71") if screen_shake_enabled else Color("#E85D4A"), Vector2(88, 36))
+	shake_btn.pressed.connect(func():
+		screen_shake_enabled = not screen_shake_enabled
+		shake_btn.text = "ON" if screen_shake_enabled else "OFF"
+		style_btn.call(shake_btn, Color("#2ECC71") if screen_shake_enabled else Color("#E85D4A"), Vector2(88, 36))
+		save_game()
+		play_sfx(sfx_switch_2, 0.96, 1.05, -1.0)
+		if screen_shake_enabled:
+			shake_screen(6.0, 0.16)
+	)
+	
+	shake_row.add_child(shake_btn)
+	
+	if close_btn:
+		close_btn.text = "CLOSE"
+		close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		style_btn.call(close_btn, Color("#2ECC71"), Vector2(180, 44))
+		vbox.add_child(close_btn)
+		
 func toggle_pause() -> void:
 	if get_tree().paused:
 		_on_resume_button_pressed()
@@ -1028,7 +1234,7 @@ func _on_resume_button_pressed() -> void:
 			
 func _on_pause_home_button_pressed() -> void:
 	$ShopLayer/PausePanel.visible = false
-	if pause_backdrop
+	if pause_backdrop:
 		pause_backdrop.visible = false
 	get_tree().paused = false
 	game_active = false

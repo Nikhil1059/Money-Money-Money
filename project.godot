@@ -15,6 +15,10 @@ run/main_scene="uid://bpmrvciu2q13f"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Talo="*uid://bpmdn8oc34pg7"
+
 [display]
 
 window/stretch/mode="canvas_items"
@@ -26,7 +30,7 @@ version_control/autoload_on_startup=true
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot_super-wakatime/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot_super-wakatime/plugin.cfg", "res://addons/talo/plugin.cfg")
 
 [input]
 
