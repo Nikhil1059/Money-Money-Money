@@ -67,6 +67,7 @@ var run_time: float = 0.0
 var gold_active_timer: float = 0.0
 var last_gold_x: float = 576.0
 var next_heart_milestone: int = 100
+var next_heart_from_left: bool = true
 
 var menu_bg_player: AudioStreamPlayer
 var game_bg_player: AudioStreamPlayer
@@ -350,7 +351,7 @@ func update_score(points: int = 1) -> void:
 	var tween= create_tween()
 	tween.tween_property($MoneyHUD/WalletMargin/WalletIcon, "scale", Vector2(1, 1), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	$Timer.wait_time = clamp(1.45 - (score * 0.004), 0.78 , 1.45)
-	if score>= next_heart_milestone:
+	if score >= next_heart_milestone:
 		next_heart_milestone += 50
 		if hearts < max_hearts:
 			spawn_flying_heart()
@@ -492,10 +493,6 @@ func _on_start_button_pressed() -> void:
 	
 	await get_tree().create_timer(0.18).timeout
 	
-	$Player.visible = true
-	$Player/CollisionShape2D.set_deferred("disabled", false)
-	$Player.has_started = true
-	
 	var open_tween = create_tween().set_parallel(true)
 	open_tween.tween_property(top_bar, "position:y", -top_bar.size.y, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	open_tween.tween_property(bot_bar, "position:y", vp_size.y, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -503,6 +500,12 @@ func _on_start_button_pressed() -> void:
 	
 	top_bar.queue_free()
 	bot_bar.queue_free()
+	
+	$Player.position = Vector2(576, -60)
+	$Player.velocity = Vector2.ZERO
+	$Player.visible = true
+	$Player/CollisionShape2D.set_deferred("disabled", false)
+	$Player.has_started = true
 	is_starting_transition = false
 	
 		
@@ -569,6 +572,7 @@ func _on_menu_button_pressed() -> void:
 	$Player.is_intro = true
 	$Player.is_landing = false
 	$Player.position = Vector2(576, -60)
+	$Player.velocity = Vector2.ZERO
 	$StartScreen.visible = true
 	$ShopLayer/BankPill/MenuBankHud.visible = true
 	$ShopLayer/BankPill.visible = true
@@ -2092,14 +2096,39 @@ func refresh_leaderboard() -> void:
 	lb_status_lbl.text = "Your Best: $" + str(best_score) +  "  •  Bank: $" + format_money(bank_money) + "   •  Top " + str(min(10, entries.size()))
 	
 func spawn_flying_heart() -> void:
-	var area = Area2D.new()
-	area.add_to_group("flying_hearts")
-	area.z_index = 12
-	var from_left = randf() > 0.5
+	var holder = Node2D.new()
+	holder.add_to_group("flying_hearts")
+	holder.z_index = 12
+	
+	var from_left = next_heart_from_left
+	next_heart_from_left = not next_heart_from_left
 	var start_x = -35.0 if from_left else 1187.0
 	var end_x = 1200.0 if from_left else -45.0
-	var base_y = randf_range(380.0, 460.0) #reach with jump
-	area.position = Vector2(start_x, base_y)
+	var base_y = randf_range(360.0, 440.0)
+	holder.position = Vector2(start_x, base_y)
+	add_child(holder)
+	
+	var area = Area2D.new()
+	holder.add_child(area)
+	
+	#the trail forthe heart
+	var trail = CPUParticles2D.new()
+	trail.local_coords = false
+	trail.amount = 32
+	trail.lifetime = 0.55
+	trail.emission_shape= CPUParticles2D.EMISSION_SHAPE_SPHERE
+	trail.emission_sphere_radius = 6.0
+	trail.gravity = Vector2.ZERO
+	trail.spread = 180.0
+	trail.initial_velocity_min = 4.0
+	trail.initial_velocity_max = 16.0
+	trail.scale_amount_min = 4.0
+	trail.scale_amount_max = 7.0
+	var grad = Gradient.new()
+	grad.set_color(0, Color(1.0, 0.4, 0.55, 0.9))
+	grad.set_color(1, Color(1.0, 0.75, 0.85, 0.0))
+	trail.color_ramp = grad
+	area.add_child(trail)
 	
 	var sprite = Sprite2D.new()
 	sprite.texture = tex_heart_full
@@ -2108,20 +2137,18 @@ func spawn_flying_heart() -> void:
 	
 	var col = CollisionShape2D.new()
 	var shape = CircleShape2D.new()
-	shape.radius = 12.0
+	shape.radius = 16.0
 	col.shape = shape
 	area.add_child(col)
 	
-	add_child(area)
-	
-	var duration = 4.6
+	var duration = 4.8
 	var move_tween = create_tween()
-	move_tween.tween_property(area, "position:x", end_x, duration)
-	move_tween.tween_callback(area.queue_free)
+	move_tween.tween_property(holder, "position:x", end_x, duration)
+	move_tween.tween_callback(holder.queue_free)
 	
 	var bob_tween = create_tween().set_loops()
-	bob_tween.tween_property(sprite, "position:y", -14., 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	bob_tween.tween_property(sprite, "position:y", 14.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob_tween.tween_property(area, "position:y", -65.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob_tween.tween_property(area, "position:y", 65.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	
 	area.body_entered.connect(func(body: Node2D):
 		if not game_active or body.name != "Player":
@@ -2137,7 +2164,9 @@ func spawn_flying_heart() -> void:
 			flash_screen(Color(1.0, 0.35, 0.45, 0.22), 0.24)
 		else:
 			update_score(5)
-			spawn_floating_text(area.position, 5)
-		area.queue_free()
+			spawn_floating_text(area.global_position, 5)
+		holder.queue_free()
 	)
+	
+	
 	
