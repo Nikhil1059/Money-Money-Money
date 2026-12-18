@@ -32,6 +32,10 @@ version_control/autoload_on_startup=true
 
 enabled=PackedStringArray("res://addons/godot_super-wakatime/plugin.cfg", "res://addons/talo/plugin.cfg")
 
+[gui]
+
+theme/custom_font="uid://doe3l2m06b8vl"
+
 [input]
 
 ui_left={

@@ -65,6 +65,8 @@ var hazard_scene = preload("res://hazard.tscn")
 var hazard_timer: float = 8.0
 var run_time: float = 0.0
 var gold_active_timer: float = 0.0
+var last_gold_x: float = 576.0
+var next_heart_milestone: int = 100
 
 var menu_bg_player: AudioStreamPlayer
 var game_bg_player: AudioStreamPlayer
@@ -80,6 +82,8 @@ var sfx_door = preload("res://Audio/door.wav")
 var sfx_switch_1 = preload("res://Audio/1.ogg")
 var sfx_switch_2 = preload("res://Audio/2.ogg")
 var sfx_lose_heart = preload("res://Audio/lose_heart.wav")
+
+@onready var start_btn: Button = $StartScreen/VBoxContainer/StartButton
 
 func play_sfx(stream: AudioStream, pitch_min: float = 1.0, pitch_max: float = 1.0, vol_db: float = 0.0) -> void:
 	if not stream or sfx_muted or sfx_volume <= 0.001:
@@ -102,7 +106,6 @@ func play_landing_sfx() -> void:
 func _ready() -> void:
 	$MoneyHUD/WalletMargin/WalletIcon.pivot_offset = $MoneyHUD/WalletMargin/WalletIcon.size / 2.0
 	$HeartsContainer.visible = false
-	var start_btn = $StartScreen/VBoxContainer/StartButton
 	start_btn.pressed.connect(_on_start_button_pressed)
 	start_btn.button_down.connect(_on_start_button_down)
 	start_btn.button_up.connect(_on_start_button_up)
@@ -196,6 +199,8 @@ func start_game() -> void:
 func begin_normal_run() -> void:
 	run_time = 0.0
 	gold_active_timer = 0.0
+	last_gold_x = 576.0
+	next_heart_milestone = 5
 	rush_timer = randf_range(5.5, 7.5)
 	hazard_timer = randf_range(9.0, 11.5)
 	thief_timer = randf_range(18.0, 22.0)
@@ -287,13 +292,13 @@ func _process(delta: float) -> void:
 		gold_active_timer -= delta
 		
 	if run_time >= 8.0:
-		if gold_active_timer > 0.0:
-			hazard_timer = max(hazard_timer, 2.2)
-		else:
-			hazard_timer -= delta
-			if hazard_timer <= 0.0:
-				hazard_timer = max(4.5, randf_range(6.8, 9.2) - score * 0.015)
-				spawn_hazard()
+		hazard_timer -= delta
+		if hazard_timer <= 0.0:
+			#gradually lower interval
+			var time_ramp = run_time * 0.03
+			var score_ramp = score * 0.02
+			hazard_timer = max(4.0, randf_range(7.2, 9.2) - time_ramp - score_ramp)
+			spawn_hazard(gold_active_timer > 0.0)
 			
 				
 	if run_time >= 18.0:
@@ -307,7 +312,7 @@ func _process(delta: float) -> void:
 func _on_timer_timeout() -> void:
 	var taiyaki = taiyaki_scene.instantiate()
 	var spawn_x: float
-	var speed_scale = clamp(1.0 + (score * 0.0025), 1.0, 1.45)
+	var speed_scale = clamp(1.0 + (score * 0.0022) + (run_time * 0.0018), 1.0, 1.65)
 	
 	if rush_timer <= 0.0:
 		rush_timer = randf_range(8.0, 10)
@@ -315,6 +320,7 @@ func _on_timer_timeout() -> void:
 		var gold_dir = 1.0 if last_spawn_x < 576.0 else -1.0
 		spawn_x = clamp(last_spawn_x + (randf_range(240.0, 380.0) * gold_dir), 110.0, 1042.0)
 		taiyaki.make_gold_bar()
+		last_gold_x = spawn_x
 		$Timer.start($Timer.wait_time + 0.55)
 	else:
 		var direction_sign = 1.0 if randf() > 0.5 else -1.0
@@ -344,6 +350,10 @@ func update_score(points: int = 1) -> void:
 	var tween= create_tween()
 	tween.tween_property($MoneyHUD/WalletMargin/WalletIcon, "scale", Vector2(1, 1), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	$Timer.wait_time = clamp(1.45 - (score * 0.004), 0.78 , 1.45)
+	if score>= next_heart_milestone:
+		next_heart_milestone += 50
+		if hearts < max_hearts:
+			spawn_flying_heart()
 	
 func spawn_floating_text(world_pos: Vector2, amount: int) -> void:
 	var lbl = Label.new()
@@ -391,7 +401,7 @@ var is_starting_transition: bool = false
 
 func _on_start_button_down() -> void:
 	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
-	var btn = $StartScreen/VBoxContainer/StartButton
+	var btn = start_btn
 	var sb = btn.get_theme_stylebox("pressed")
 	if sb is StyleBoxFlat:
 		sb.border_width_bottom = 1
@@ -401,7 +411,7 @@ func _on_start_button_down() -> void:
 func _on_start_button_up() -> void:
 	if is_starting_transition:
 		return
-	var btn = $StartScreen/VBoxContainer/StartButton
+	var btn = start_btn
 	var tween = create_tween()
 	tween.tween_property(btn, "position:y", btn.position.y - 5.0, 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	
@@ -410,7 +420,7 @@ func _on_start_button_pressed() -> void:
 		return
 	is_starting_transition = true
 	
-	var btn = $StartScreen/VBoxContainer/StartButton
+	var btn = start_btn
 	var orig_y = btn.position.y
 	
 	var pressed_sb = btn.get_theme_stylebox("pressed")
@@ -516,6 +526,7 @@ func lose_heart() -> void:
 		tween.tween_property(heart_node, "texture", tex_heart_empty, 0.05)
 			
 		if hearts <= 0:
+			get_tree().call_group("flying_hearts", "queue_free")
 			game_active = false
 			$Timer.stop()
 			get_tree().set_group("thieves", "monitoring", false)
@@ -597,13 +608,16 @@ func on_thief_steal() -> void:
 		$LossLabel.position.y = start_y
 	)
 	
-func spawn_hazard() -> void:
-	if gold_active_timer > 0.0:
-		return
+func spawn_hazard(near_gold: bool = false) -> void:
 	var hazard = hazard_scene.instantiate()
-	var player_x = $Player/AnimatedSprite2D.global_position.x
-	hazard.position = Vector2(clamp(player_x, 100.0, 1052.0), 82.0)
-	hazard.fall_speed = randf_range(330.0, 390.0)
+	var target_x: float = $Player/AnimatedSprite2D.global_position.x
+	if near_gold:
+		#over time, bomb spawn closer
+		var spread = max(45.0, 180.0 - (run_time * 1.6))
+		target_x = last_gold_x + randf_range(-spread, spread)
+	hazard.position = Vector2(clamp(target_x, 100.0, 1052.0), 82.0)
+	var fall_scale = clamp(1.0 + (score * 0.002) + (run_time * 0.0015), 1.0, 1.55)
+	hazard.fall_speed = randf_range(330.0, 390.0) * fall_scale
 	hazard.add_to_group("hazards")
 	add_child(hazard)
 	
@@ -1583,7 +1597,7 @@ func start_tutorial() -> void:
 			"title": "TRY THE CONTROLS!",
 			"show_visuals": false,
 			"body": "Press [color=#5CFF7A]START[/color] to drop into the arena and start moving, jumping, sliding and sprinting!",
-			"target": $StartScreen/VBoxContainer/StartButton,
+			"target": start_btn,
 			"pad_left": 0.0,
 			"card_pos": Vector2((vp.x - 580) * 0.5, 110)
 		}
@@ -1838,12 +1852,22 @@ func setup_leaderboard_ui() -> void:
 			btn.add_theme_stylebox_override(state_name, sb)
 			
 #button under start
+	var btn_group = VBoxContainer.new()
+	btn_group.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_group.add_theme_constant_override("separation", 12)
+	
+	var start_idx = start_btn.get_index()
+	start_vbox.remove_child(start_btn)
+	start_vbox.add_child(btn_group)
+	start_vbox.move_child(btn_group, start_idx)
+	btn_group.add_child(start_btn)
+	
 	var lb_btn = Button.new()
 	lb_btn.text = "LEADERBOARD"
 	lb_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	style_btn.call(lb_btn, Color("#3B82F6"), Vector2(220, 46), 19)
-	start_vbox.add_child(lb_btn)
-	start_vbox.move_child(lb_btn, $StartScreen/VBoxContainer/StartButton.get_index()+1)
+	style_btn.call(lb_btn, Color("#3B82F6"), Vector2(165, 42), 16)
+	lb_btn.add_theme_constant_override("outline_size", 0)
+	btn_group.add_child(lb_btn)
 	lb_btn.pressed.connect(_on_leaderboard_button_pressed)
 	
 	#backdrop
@@ -1923,7 +1947,7 @@ func setup_leaderboard_ui() -> void:
 	name_row.add_child(save_name_btn)
 	
 	lb_status_lbl = Label.new()
-	lb_status_lbl.text = "Your Best: $" + str(best_score)
+	lb_status_lbl.text = "Your Best: $" + str(best_score) + "  •  Bank: $" + format_money(bank_money)
 	lb_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if custom_font:
 		lb_status_lbl.add_theme_font_override("font",custom_font)
@@ -1961,7 +1985,7 @@ func _on_leaderboard_button_pressed() -> void:
 	$StartScreen/CornerButtons.visible = false
 	$ShopLayer/BankPill.visible = false
 	lb_name_input.text = player_name
-	lb_status_lbl.text = "Your Best: $" + str(best_score) + "  •  Loading..."
+	lb_status_lbl.text = "Your Best: $" + str(best_score) + "  •  Bank: $" + format_money(bank_money) +  "  •  Loading..."
 	lb_backdrop.visible = true
 	lb_panel.visible = true
 	refresh_leaderboard()
@@ -1973,10 +1997,10 @@ func submit_high_score(new_best: int) -> void:
 	var res := await Talo.leaderboards.add_entry(
 		LB_INTERNAL_NAME,
 		new_best,
-		{ display_name = player_name }
+		{ display_name = player_name, bank_balance = bank_money }
 	)
 	if res and res.entry != null and res.updated and is_instance_valid(lb_status_lbl):
-		lb_status_lbl.text = "Your Best: $" + str(best_score) + "  •  New Highscore!"
+		lb_status_lbl.text = "Your Best: $" + str(best_score) + "  •  Bank: $" + format_money(bank_money) + "  •  New Highscore!"
 		
 func refresh_leaderboard() -> void:
 	for child in lb_list.get_children():
@@ -2001,7 +2025,7 @@ func refresh_leaderboard() -> void:
 		empty_lbl.add_theme_font_size_override("font_size", 16)
 		empty_lbl.add_theme_color_override("font_color", Color("#9AA5B8"))
 		lb_list.add_child(empty_lbl)
-		lb_status_lbl.text = "Your Best: $" + str(best_score)
+		lb_status_lbl.text = "Your Best: $" + str(best_score) +  "  •  Bank: $" + format_money(bank_money)
 		return
 		
 	for i in range(entries.size()):
@@ -2045,6 +2069,16 @@ func refresh_leaderboard() -> void:
 		name_lbl.add_theme_font_size_override("font_size", 16)
 		name_lbl.add_theme_color_override("font_color", Color("#FFD43B") if is_me else Color("#EEF2F7"))
 		row.add_child(name_lbl)
+		
+		var bank_val: int = int(entry.get_prop("bank_balance", "0"))
+		var bank_lbl = Label.new()
+		bank_lbl.text = "Bank: $" + format_money(bank_val)
+		if custom_font:
+			bank_lbl.add_theme_font_override("font", custom_font)
+		bank_lbl.add_theme_font_size_override("font_size", 14)
+		bank_lbl.add_theme_color_override("font_color", Color("#9AA5B8"))
+		row.add_child(bank_lbl)
+		
 		var score_lbl = Label.new()
 		score_lbl.text = "$" + str(int(entry.score))
 		if custom_font:
@@ -2055,22 +2089,55 @@ func refresh_leaderboard() -> void:
 		
 		lb_list.add_child(row_panel)
 	
-	lb_status_lbl.text = "Your Best: $" + str(best_score) + "  •  Top " + str(min(10, entries.size()))
-		
-		
-		
+	lb_status_lbl.text = "Your Best: $" + str(best_score) +  "  •  Bank: $" + format_money(bank_money) + "   •  Top " + str(min(10, entries.size()))
 	
-
-			
-		
+func spawn_flying_heart() -> void:
+	var area = Area2D.new()
+	area.add_to_group("flying_hearts")
+	area.z_index = 12
+	var from_left = randf() > 0.5
+	var start_x = -35.0 if from_left else 1187.0
+	var end_x = 1200.0 if from_left else -45.0
+	var base_y = randf_range(380.0, 460.0) #reach with jump
+	area.position = Vector2(start_x, base_y)
 	
-
+	var sprite = Sprite2D.new()
+	sprite.texture = tex_heart_full
+	sprite.scale = Vector2(0.2, 0.2)
+	area.add_child(sprite)
 	
-			
-		
+	var col = CollisionShape2D.new()
+	var shape = CircleShape2D.new()
+	shape.radius = 12.0
+	col.shape = shape
+	area.add_child(col)
 	
-			
-		
+	add_child(area)
 	
+	var duration = 4.6
+	var move_tween = create_tween()
+	move_tween.tween_property(area, "position:x", end_x, duration)
+	move_tween.tween_callback(area.queue_free)
 	
+	var bob_tween = create_tween().set_loops()
+	bob_tween.tween_property(sprite, "position:y", -14., 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob_tween.tween_property(sprite, "position:y", 14.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	
+	area.body_entered.connect(func(body: Node2D):
+		if not game_active or body.name != "Player":
+			return
+		area.set_deferred("monitoring", false)
+		bob_tween.kill()
+		move_tween.kill()
+		if hearts < max_hearts:
+			var heart_node = $HeartsContainer.get_child(hearts)
+			heart_node.texture = tex_heart_full
+			hearts += 1
+			play_sfx(sfx_gold, 1.05, 1.15, 1.5)
+			flash_screen(Color(1.0, 0.35, 0.45, 0.22), 0.24)
+		else:
+			update_score(5)
+			spawn_floating_text(area.position, 5)
+		area.queue_free()
+	)
 	
