@@ -68,6 +68,11 @@ var gold_active_timer: float = 0.0
 var last_gold_x: float = 576.0
 var next_heart_milestone: int = 100
 var next_heart_from_left: bool = true
+var max_stamina: float = 100.0
+var stamina: float = 100.0
+var stamina_exhausted: bool = false
+var stamina_bar: ProgressBar
+var stamina_fill_sb: StyleBoxFlat
 
 var menu_bg_player: AudioStreamPlayer
 var game_bg_player: AudioStreamPlayer
@@ -186,6 +191,7 @@ func _ready() -> void:
 	apply_music_volume()
 	polish_settings_menu()
 	setup_leaderboard_ui()
+	setup_stamina_bar()
 	
 	if debug_force_tutorial or not tutorial_done:
 		await get_tree().create_timer(0.45).timeout
@@ -198,10 +204,14 @@ func start_game() -> void:
 	begin_normal_run()
 	
 func begin_normal_run() -> void:
+	stamina = max_stamina
+	stamina_exhausted = false
+	stamina_bar.value = max_stamina
+	stamina_bar.visible = true
 	run_time = 0.0
 	gold_active_timer = 0.0
 	last_gold_x = 576.0
-	next_heart_milestone = 5
+	next_heart_milestone = 10
 	rush_timer = randf_range(5.5, 7.5)
 	hazard_timer = randf_range(9.0, 11.5)
 	thief_timer = randf_range(18.0, 22.0)
@@ -289,6 +299,28 @@ func _process(delta: float) -> void:
 		return
 	run_time += delta
 	rush_timer -= delta
+	
+	var running_now: bool = $Player.is_running and not stamina_exhausted
+	
+	if running_now:
+		stamina = max(0.0, stamina - 160.0 * delta)
+		if stamina <= 0.0:
+			stamina_exhausted = true
+			$Player.is_running = false
+	else:
+		var refill_rate: float = 28.0
+		stamina = min(max_stamina, stamina + refill_rate * delta)
+		if stamina_exhausted and stamina >= 60.0:
+			stamina_exhausted = false
+			
+	stamina_bar.value = stamina
+	if stamina_exhausted:
+		stamina_fill_sb.bg_color = Color("#FF5C5C") #red
+	elif stamina < 60.0:
+		stamina_fill_sb.bg_color = Color("#FFD43B")#yellow
+	else:
+		stamina_fill_sb.bg_color = Color("#5CFF7A")#green
+	
 	if gold_active_timer > 0.0:
 		gold_active_timer -= delta
 		
@@ -536,6 +568,7 @@ func lose_heart() -> void:
 			get_tree().call_group("thieves", "queue_free")
 			$Player.game_over = true
 			bank_money += score
+			stamina_bar.visible = false
 			save_game()
 			if score > best_score:
 				best_score = score
@@ -561,6 +594,7 @@ func _on_menu_button_pressed() -> void:
 	$HeartsContainer.visible = false
 	$MoneyHUD/WalletMargin/WalletIcon.visible = false
 	$MoneyHUD/ScoreColumn/Score.visible = false
+	stamina_bar.visible = false
 	hearts = max_hearts
 	get_tree().call_group("thieves", "queue_free")
 	get_tree().set_group("active_bills", "monitoring", false)
@@ -1390,7 +1424,7 @@ func start_tutorial() -> void:
 	ring_tween.tween_property(ring, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE)
 	
 	var card = PanelContainer.new()
-	card.custom_minimum_size = Vector2(580, 0)
+	card.custom_minimum_size = Vector2(660, 0)
 	var card_sb = StyleBoxFlat.new()
 	card_sb.bg_color = Color("#161b26")
 	card_sb.border_color = Color("#FFD43B")
@@ -1650,7 +1684,7 @@ func start_tutorial() -> void:
 			shade_right.size = Vector2.ZERO
 			
 		card.position = data["card_pos"]
-		card.pivot_offset = Vector2(290, 130)
+		card.pivot_offset = Vector2(330, 130)
 		card.scale = Vector2(0.92, 0.92)
 		var pop = create_tween()
 		pop.tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1765,7 +1799,7 @@ func update_live_tut_prompt() -> void:
 			live_tut_title.text = "PRESS [S] / [↓] / [CTRL] TO SLIDE"
 			live_tut_sub.text = "Slide around so you can dodge dangers and catch money easily (3 / 5)"
 		3:
-			live_tut_title.text = "TAP [SHIFT] WHILE MOVING TO SPRINT"
+			live_tut_title.text = "HOLD [SHIFT] WHILE MOVING TO SPRINT"
 			live_tut_sub.text = "Run around the arena for a brief moment to catch those unexpected drops (4 / 5)"
 		4:
 			live_tut_title.text = "CATCH THE PRACTICE BILL!"
@@ -1982,6 +2016,33 @@ func setup_leaderboard_ui() -> void:
 		
 	)
 	vbox.add_child(close_btn)
+	
+func setup_stamina_bar() -> void:
+	stamina_bar = ProgressBar.new()
+	stamina_bar.min_value = 0.0
+	stamina_bar.max_value = max_stamina
+	stamina_bar.value = max_stamina
+	stamina_bar.show_percentage = false
+	stamina_bar.custom_minimum_size = Vector2(180, 16)
+	stamina_bar.size = Vector2(180, 16)
+	
+	stamina_bar.position = Vector2(20, 92)
+	stamina_bar.z_index = 15
+	stamina_bar.visible = false
+	
+	var bg_sb = StyleBoxFlat.new()
+	bg_sb.bg_color = Color("#161B26")
+	bg_sb.border_color = Color("#2C364D")
+	bg_sb.set_border_width_all(2)
+	bg_sb.set_corner_radius_all(8)
+	stamina_bar.add_theme_stylebox_override("background", bg_sb)
+	
+	stamina_fill_sb = StyleBoxFlat.new()
+	stamina_fill_sb.bg_color = Color("#5CFF7A")
+	stamina_fill_sb.set_corner_radius_all(6)
+	stamina_bar.add_theme_stylebox_override("fill", stamina_fill_sb)
+	
+	$ShopLayer.add_child(stamina_bar)
 	
 func _on_leaderboard_button_pressed() -> void:
 	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)

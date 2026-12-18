@@ -1,7 +1,7 @@
 extends CharacterBody2D
 
 const WALK_SPEED = 360.0
-const RUN_SPEED = 640.0
+const RUN_SPEED = 560.0
 const SLIDE_SPEED = 900.0
 const SLIDE_DURATION = 0.28
 const SLIDE_COOLDOWN = 0.65
@@ -71,22 +71,15 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0
 		anim.play("Confused" + skin_suffix) 
 		return
+		
 	if cooldown_timer > 0.0:
-			cooldown_timer -= delta
+		cooldown_timer -= delta
 	if turn_timer > 0.0:
-			turn_timer -= delta
-	if run_cooldown_timer > 0.0:
-		run_cooldown_timer -= delta
-	if is_running:
-		run_timer -= delta
-		if run_timer <= 0.0:
-			is_running = false
-			
+		turn_timer -= delta
+		
 	var direction := Input.get_axis("ui_left", "ui_right")
-	if Input.is_action_just_pressed("Sprint") and not is_running and not is_sliding and run_cooldown_timer <= 0.0:
-		is_running = true
-		run_timer = RUN_DURATION
-		run_cooldown_timer = RUN_COOLDOWN
+	var main = get_parent()
+	is_running = Input.is_action_pressed("Sprint") and direction != 0.0 and not is_sliding and not main.stamina_exhausted
 		
 	if Input.is_action_just_pressed("Jump") and is_on_floor() and not is_sliding:
 			velocity.y = JUMP_VELOCITY
@@ -109,11 +102,7 @@ func _physics_process(delta: float) -> void:
 		if slide_timer <= 0.0:
 			is_sliding = false
 	else:
-		var target_speed = WALK_SPEED * speed_multiplayer
-		if is_running:
-			var run_progress = 1.0 - (run_timer / RUN_DURATION)
-			target_speed = lerp(RUN_SPEED, WALK_SPEED, run_progress) * speed_multiplayer
-			
+		var target_speed = (RUN_SPEED if is_running else WALK_SPEED) * speed_multiplayer
 		if direction != 0:
 			if sign(direction) != sign(last_facing):
 					turn_timer = 0.08

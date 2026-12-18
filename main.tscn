@@ -840,11 +840,9 @@ script = ExtResource("1_0xm2m")
 metadata/_edit_group_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Player" unique_id=1953837334]
-position = Vector2(337.5, 515)
 shape = SubResource("RectangleShape2D_h03t6")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Player" unique_id=1919761868]
-position = Vector2(337, 498)
 scale = Vector2(0.5, 0.5)
 sprite_frames = SubResource("SpriteFrames_kkkcx")
 animation = &"Fall"
