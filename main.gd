@@ -2260,58 +2260,129 @@ func spawn_flying_heart() -> void:
 			spawn_floating_text(area.global_position, 5)
 		holder.queue_free()
 	)
-	
-func spawn_hazard_at(x_pos: float, speed_mult: float = 1.0) -> void:
+
+func spawn_hazard_at(x_pos: float, speed_mult: float = 1.0, custom_warn_loops: int = 6) -> void:
 	var hazard = hazard_scene.instantiate()
 	hazard.track_player = false
+	hazard.warn_loops = custom_warn_loops
 	hazard.position = Vector2(clamp(x_pos, 100.0, 1052.0), 82.0)
 	hazard.fall_speed = 410.0 * speed_mult
 	hazard.add_to_group("hazards")
 	add_child(hazard)
 	
+func show_bomb_rain_banner() -> void:
+	var vp = get_viewport().get_visible_rect().size
+	var custom_font = $LossLabel.get_theme_font("font")
+	
+	var banner = PanelContainer.new()
+	banner.custom_minimum_size = Vector2(480, 0)
+	banner.position = Vector2((vp.x - 480.0) * 0.5, vp.y * 0.28)
+	banner.z_index = 48
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color("#161b26")
+	sb.border_color = Color("#FF5C5C")
+	sb.set_border_width_all(3)
+	sb.border_width_bottom = 7
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 24
+	sb.content_margin_right = 24
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	banner.add_theme_stylebox_override("panel", sb)
+	$ShopLayer.add_child(banner)
+	
+	var vb = VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 4)
+	banner.add_child(vb)
+	
+	var title = Label.new()
+	title.text = "BOMBS INCOMING!!"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if custom_font:
+		title.add_theme_font_override("font", custom_font)
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color("#FF5C5C"))
+	title.add_theme_constant_override("outline_size", 4)
+	vb.add_child(title)
+	
+	var sub = Label.new()
+	sub.text = "Avoid the bombs or atleast try idk!"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if custom_font:
+		sub.add_theme_font_override("font", custom_font)
+	sub.add_theme_font_size_override(("font_size"), 15)
+	sub.add_theme_color_override("font_color", Color("#FFD43B"))
+	vb.add_child(sub)
+	
+	await get_tree().process_frame
+	banner.pivot_offset = banner.size * 0.5
+	banner.scale = Vector2(0.7, 0.7)
+	banner.modulate.a = 0.0
+	
+	var tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(banner, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(banner, "modulate:a", 1.0, 0.16)
+	tween.chain().tween_interval(1.1) 
+	tween.chain().set_parallel(true)
+	tween.tween_property(banner, "modulate:a", 0.0, 0.35)
+	tween.tween_property(banner, "position:y", banner.position.y - 24.0, 0.35)
+	await tween.finished
+	if is_instance_valid(banner):
+		banner.queue_free()
+		
 func start_bomb_rain() -> void:
 	bomb_wave_active = true
-	$Timer.stop() #money stops falling
+	$Timer.stop()
 	
-	#clear all the bills
-	get_tree().set_group("active_bills", "monitoring", false)
-	get_tree().call_group("active_bills", "queue_free")
-	get_tree().call_group("thieves", "queue_free")
-	
-	#Music pitch up
+	var wait_time: float = 0.0
+	while get_tree().get_nodes_in_group("active_bills").size() > 0 and wait_time < 4.5:
+		if not game_active or not bomb_wave_active:
+			return
+		await get_tree().create_timer(0.15).timeout
+		wait_time += 0.15
+		
+	if not game_active or not bomb_wave_active:
+		return
+	 	
 	if game_bg_player and game_bg_player.playing:
 		var t = create_tween()
 		t.tween_property(game_bg_player, "pitch_scale", 1.16, 0.35)
 		
-	flash_screen(Color(1.0, 0.25, 0.2, 0.25), 0.35)
-	
-	#columns
+	flash_screen(Color(1.0, 0.25, 0.2, 0.25),0.35)
+	shake_screen(6.0, 0.22)
+	await show_bomb_rain_banner()
+			
+	if not game_active or not bomb_wave_active:
+		return
+		
 	var slots: Array[float] = []
 	for i in range(10):
 		slots.append(100.0 + i * 105.0)
 		
 	var patterns := [
-		[0, 1, 2, 3, 4, 5, 6],
-		[3, 4, 5, 6, 7, 8, 9],
-		[0, 1, 2, 7, 8, 9],
-		[2, 3, 4, 5, 6, 7]
+		[0,1,2,3,4,5,6],
+		[3,4,5,6,7,8,9],
+		[2,3,4,5,6,7],
+		[0,2,4,6,8]
 	]
 	patterns.shuffle()
 	
-	#spawn 4 waves
 	for wave in range(4):
 		if not game_active or not bomb_wave_active:
 			return
 		var cols: Array = patterns[wave % patterns.size()]
 		for idx in cols:
-			spawn_hazard_at(slots[idx], 1.0 + (wave * 0.08))
-		await get_tree().create_timer(1.75).timeout
+			spawn_hazard_at(slots[idx], 1.0 + (wave * 0.08), 9)
+		await get_tree().create_timer(2.65).timeout
 		
 	if not game_active or not bomb_wave_active:
 		return
 		
-	#let the last wave clear beofre money resumes
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.2).timeout
 	
 	if game_bg_player and game_bg_player.playing:
 		var t_back = create_tween()
@@ -2321,7 +2392,10 @@ func start_bomb_rain() -> void:
 	bomb_wave_cooldown = randf_range(35.0, 45.0)
 	_on_timer_timeout()
 	$Timer.start()
-
+	
+	
+	
+	
 	
 	
 	

@@ -5,6 +5,7 @@ var spin_speed: float = 2.6
 var is_telegraphing: bool = true
 var track_speed: float = 240.0
 var track_player: bool = true
+var warn_loops: int = 6
 
 @onready var main_scene = get_parent()
 
@@ -108,7 +109,7 @@ func _ready() -> void:
 	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.35, 0.1, 1.0), 0.1)
 	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.95, 0.4, 1.0), 0.1)
 	
-	var tween = create_tween().set_loops(6)
+	var tween = create_tween().set_loops(warn_loops)
 	tween.tween_property(warn_group, "scale", Vector2(1.25, 1.25), 0.13)
 	tween.tween_property(warn_group, "scale", Vector2(0.92, 0.92), 0.13)
 	await tween.finished
@@ -128,7 +129,7 @@ func _process(delta: float) -> void:
 			if is_instance_valid(player_node):
 				var target_x = clamp(player_node.get_node("AnimatedSprite2D").global_position.x, 100.0, 1052.0)
 				global_position.x = move_toward(global_position.x, target_x, track_speed * delta)
-			return
+		return
 		
 	position.y += fall_speed * delta
 	rotation += spin_speed * delta
