@@ -4,6 +4,7 @@ var fall_speed: float = 340.0
 var spin_speed: float = 2.6
 var is_telegraphing: bool = true
 var track_speed: float = 240.0
+var track_player: bool = true
 
 @onready var main_scene = get_parent()
 
@@ -26,7 +27,7 @@ func _ready() -> void:
 	var badge_fill = Polygon2D.new()
 	badge_fill.polygon = PackedVector2Array([
 		Vector2(-18, -18), Vector2(18, -18),
-		Vector2(18, 18), Vector2(18, 18)
+		Vector2(18, 18), Vector2(-18, 18)
 	])
 	badge_fill.color = Color("#FFD43B")
 	warn_group.add_child(badge_fill)
@@ -122,11 +123,12 @@ func _ready() -> void:
 	
 func _process(delta: float) -> void:
 	if is_telegraphing:
-		var player_node = main_scene.get_node_or_null("Player")
-		if is_instance_valid(player_node):
-			var target_x = clamp(player_node.get_node("AnimatedSprite2D").global_position.x, 100.0, 1052.0)
-			global_position.x = move_toward(global_position.x, target_x, track_speed * delta)
-		return
+		if track_player:
+			var player_node = main_scene.get_node_or_null("Player")
+			if is_instance_valid(player_node):
+				var target_x = clamp(player_node.get_node("AnimatedSprite2D").global_position.x, 100.0, 1052.0)
+				global_position.x = move_toward(global_position.x, target_x, track_speed * delta)
+			return
 		
 	position.y += fall_speed * delta
 	rotation += spin_speed * delta

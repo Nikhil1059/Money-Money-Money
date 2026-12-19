@@ -63,10 +63,12 @@ var viewed_skin: int = 0
 
 var hazard_scene = preload("res://hazard.tscn")
 var hazard_timer: float = 8.0
+var bomb_wave_active: bool = false
+var bomb_wave_cooldown: float = 2.0
 var run_time: float = 0.0
 var gold_active_timer: float = 0.0
 var last_gold_x: float = 576.0
-var next_heart_milestone: int = 100
+var next_heart_milestone: int = 67
 var next_heart_from_left: bool = true
 var max_stamina: float = 100.0
 var stamina: float = 100.0
@@ -208,6 +210,10 @@ func begin_normal_run() -> void:
 	stamina_exhausted = false
 	stamina_bar.value = max_stamina
 	stamina_bar.visible = true
+	bomb_wave_active = false
+	bomb_wave_cooldown = 5.0
+	if game_bg_player:
+		game_bg_player.pitch_scale = 1.0
 	run_time = 0.0
 	gold_active_timer = 0.0
 	last_gold_x = 576.0
@@ -297,6 +303,8 @@ func _process(delta: float) -> void:
 		
 	if not game_active:
 		return
+
+		
 	run_time += delta
 	rush_timer -= delta
 	
@@ -320,6 +328,14 @@ func _process(delta: float) -> void:
 		stamina_fill_sb.bg_color = Color("#FFD43B")#yellow
 	else:
 		stamina_fill_sb.bg_color = Color("#5CFF7A")#green
+		
+	if bomb_wave_active:
+		return
+				
+	bomb_wave_cooldown -= delta
+	if bomb_wave_cooldown <= 0.0:# and run_time >= 30.0:
+		start_bomb_rain()
+		return
 	
 	if gold_active_timer > 0.0:
 		gold_active_timer -= delta
@@ -561,6 +577,9 @@ func lose_heart() -> void:
 		tween.tween_property(heart_node, "texture", tex_heart_empty, 0.05)
 			
 		if hearts <= 0:
+			bomb_wave_active = false
+			if game_bg_player:
+				game_bg_player.pitch_scale = 1.0
 			get_tree().call_group("flying_hearts", "queue_free")
 			game_active = false
 			$Timer.stop()
@@ -599,6 +618,9 @@ func _on_menu_button_pressed() -> void:
 	get_tree().call_group("thieves", "queue_free")
 	get_tree().set_group("active_bills", "monitoring", false)
 	get_tree().call_group("active_bills", "queue_free")
+	bomb_wave_active = false
+	if game_bg_player:
+		game_bg_player.pitch_scale = 1.0
 	for i in range(max_hearts):
 		$HeartsContainer.get_child(i).texture = tex_heart_full
 	$Player.game_over = false
@@ -1480,7 +1502,7 @@ func start_tutorial() -> void:
 	vbox.add_child(visual_row)
 	
 	#1 dollar bill
-	visual_row.add_child(make_tut_icon_box(custom_font, "+$1 BILL", "Miss = -1", Color("#5CFF7A"), func(stage: Control):
+	visual_row.add_child(make_tut_icon_box(custom_font, "+$1 BILL", "Miss = -", Color("#5CFF7A"), func(stage: Control):
 		var temp_bill = taiyaki_scene.instantiate()
 		var bill_tex: Texture2D = temp_bill.get_node("Sprite2D").texture
 		temp_bill.queue_free()
@@ -1512,7 +1534,7 @@ func start_tutorial() -> void:
 	))
 	
 	#square warning
-	visual_row.add_child(make_tut_icon_box(custom_font, "BOMB", "Square ! locks on", Color("#FF5C5C"), func(stage: Control):
+	visual_row.add_child(make_tut_icon_box(custom_font, "BOMB", "locks on to you!", Color("#FF5C5C"), func(stage: Control):
 		var sq_out = Polygon2D.new()
 		sq_out.polygon = PackedVector2Array([Vector2(-15, -15), Vector2(15, -15), Vector2(15, 15), Vector2(-15, 15)])
 		sq_out.color = Color(0.08, 0.08, 0.10)
@@ -1557,7 +1579,7 @@ func start_tutorial() -> void:
 	))
 	
 	#thief actual sprit
-	visual_row.add_child(make_tut_icon_box(custom_font, "THIEF", "Jump! Steals 50%", Color("#FF9F43"), func(stage: Control):
+	visual_row.add_child(make_tut_icon_box(custom_font, "THIEF", "Jump! or he steals 50% of your money", Color("#FF9F43"), func(stage: Control):
 		var temp_thief = thief_scene.instantiate()
 		var sf: SpriteFrames = temp_thief.get_node("AnimatedSprite2D").sprite_frames
 		var tex: Texture2D = sf.get_frame_texture("Run", 0) if sf and sf.has_animation("Run") else null
@@ -1570,6 +1592,16 @@ func start_tutorial() -> void:
 			tr.size = Vector2(54, 52)
 			tr.position = Vector2(21, 2)
 			stage.add_child(tr)
+	))
+	#flying heart
+	visual_row.add_child(make_tut_icon_box(custom_font, "HEART", "Gives you another heart!", Color("#FF5C7C"), func(stage: Control):
+		var tr = TextureRect.new()
+		tr.texture = tex_heart_full
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size = Vector2(44, 44)
+		tr.position = Vector2(26, 6)
+		stage.add_child(tr)
 	))
 	
 	var body_lbl = RichTextLabel.new()
@@ -1607,21 +1639,21 @@ func start_tutorial() -> void:
 		{
 			"title": "CATCH CASH, DODGE DANGER",
 			"show_visuals": true,
-			"body": "Catch the falling money to fill your wallet. Let a bill go wasted to the ground or let a bomb land on you, you lose a heart!",
+			"body": "Catch the falling money to fill your wallet. Let a bill go wasted to the ground or let a bomb land on you, you lose a heart! Maybe you can get one later 👀",
 			"target": null,
 			"pad_left": 0.0,
-			"card_pos": Vector2((vp.x - 580) * 0.5, (vp.y - 330) * 0.5)
+			"card_pos": Vector2((vp.x - 660) * 0.5, (vp.y - 330) * 0.5)
 		},
 		{
 			"title": "YOUR BANK",
 			"show_visuals": false,
 			"body": "Every dollar you gain per run is automatically deposited into your [color=#FFD43B]Bank[/color].",
-			"target": $ShopLayer/BankPill/MenuBankHud,
-			"pad_left": 48.0,
-			"pad_top": 10.0,
-			"pad_right": -26.0,
-			"pad_bottom":-14.0,
-			"card_pos": Vector2(vp.x - 620, 115)
+			"target": $ShopLayer/BankPill,
+			"pad_left": 45.0,
+			"pad_right": -55.0,
+			"pad_top": 12.0,
+			"pad_bottom": -12.0,
+			"card_pos": Vector2((vp.x - 660) * 0.5, 110)
 		},
 		{
 			"title": "UPGRADES & SKINS SHOP",
@@ -1637,7 +1669,7 @@ func start_tutorial() -> void:
 			"body": "Press [color=#5CFF7A]START[/color] to drop into the arena and start moving, jumping, sliding and sprinting!",
 			"target": start_btn,
 			"pad_left": 0.0,
-			"card_pos": Vector2((vp.x - 580) * 0.5, 110)
+			"card_pos": Vector2((vp.x - 660) * 0.5, 110)
 		}
 	]
 	
@@ -1800,7 +1832,7 @@ func update_live_tut_prompt() -> void:
 			live_tut_sub.text = "Slide around so you can dodge dangers and catch money easily (3 / 5)"
 		3:
 			live_tut_title.text = "HOLD [SHIFT] WHILE MOVING TO SPRINT"
-			live_tut_sub.text = "Run around the arena for a brief moment to catch those unexpected drops (4 / 5)"
+			live_tut_sub.text = "Run around the arena for a brief moment to catch those unexpected drops. The bar needs to refill Though! (4 / 5)"
 		4:
 			live_tut_title.text = "CATCH THE PRACTICE BILL!"
 			live_tut_sub.text = "Grab it before it hits the floor! (5 / 5)"
@@ -2228,6 +2260,69 @@ func spawn_flying_heart() -> void:
 			spawn_floating_text(area.global_position, 5)
 		holder.queue_free()
 	)
+	
+func spawn_hazard_at(x_pos: float, speed_mult: float = 1.0) -> void:
+	var hazard = hazard_scene.instantiate()
+	hazard.track_player = false
+	hazard.position = Vector2(clamp(x_pos, 100.0, 1052.0), 82.0)
+	hazard.fall_speed = 410.0 * speed_mult
+	hazard.add_to_group("hazards")
+	add_child(hazard)
+	
+func start_bomb_rain() -> void:
+	bomb_wave_active = true
+	$Timer.stop() #money stops falling
+	
+	#clear all the bills
+	get_tree().set_group("active_bills", "monitoring", false)
+	get_tree().call_group("active_bills", "queue_free")
+	get_tree().call_group("thieves", "queue_free")
+	
+	#Music pitch up
+	if game_bg_player and game_bg_player.playing:
+		var t = create_tween()
+		t.tween_property(game_bg_player, "pitch_scale", 1.16, 0.35)
+		
+	flash_screen(Color(1.0, 0.25, 0.2, 0.25), 0.35)
+	
+	#columns
+	var slots: Array[float] = []
+	for i in range(10):
+		slots.append(100.0 + i * 105.0)
+		
+	var patterns := [
+		[0, 1, 2, 3, 4, 5, 6],
+		[3, 4, 5, 6, 7, 8, 9],
+		[0, 1, 2, 7, 8, 9],
+		[2, 3, 4, 5, 6, 7]
+	]
+	patterns.shuffle()
+	
+	#spawn 4 waves
+	for wave in range(4):
+		if not game_active or not bomb_wave_active:
+			return
+		var cols: Array = patterns[wave % patterns.size()]
+		for idx in cols:
+			spawn_hazard_at(slots[idx], 1.0 + (wave * 0.08))
+		await get_tree().create_timer(1.75).timeout
+		
+	if not game_active or not bomb_wave_active:
+		return
+		
+	#let the last wave clear beofre money resumes
+	await get_tree().create_timer(1.0).timeout
+	
+	if game_bg_player and game_bg_player.playing:
+		var t_back = create_tween()
+		t_back.tween_property(game_bg_player, "pitch_scale", 1.0, 0.4)
+		
+	bomb_wave_active = false
+	bomb_wave_cooldown = randf_range(35.0, 45.0)
+	_on_timer_timeout()
+	$Timer.start()
+
+	
 	
 	
 	
