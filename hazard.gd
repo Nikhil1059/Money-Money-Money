@@ -6,6 +6,7 @@ var is_telegraphing: bool = true
 var track_speed: float = 240.0
 var track_player: bool = true
 var warn_loops: int = 6
+var warn_pulse_time: float = 0.13
 
 @onready var main_scene = get_parent()
 
@@ -110,8 +111,8 @@ func _ready() -> void:
 	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.95, 0.4, 1.0), 0.1)
 	
 	var tween = create_tween().set_loops(warn_loops)
-	tween.tween_property(warn_group, "scale", Vector2(1.25, 1.25), 0.13)
-	tween.tween_property(warn_group, "scale", Vector2(0.92, 0.92), 0.13)
+	tween.tween_property(warn_group, "scale", Vector2(1.25, 1.25), warn_pulse_time)
+	tween.tween_property(warn_group, "scale", Vector2(0.92, 0.92), warn_pulse_time)
 	await tween.finished
 	
 	warn_group.modulate = Color(1.0, 0.4, 0.4)

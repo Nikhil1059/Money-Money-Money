@@ -64,7 +64,7 @@ var viewed_skin: int = 0
 var hazard_scene = preload("res://hazard.tscn")
 var hazard_timer: float = 8.0
 var bomb_wave_active: bool = false
-var bomb_wave_cooldown: float = 2.0
+var bomb_wave_cooldown: float = 35
 var run_time: float = 0.0
 var gold_active_timer: float = 0.0
 var last_gold_x: float = 576.0
@@ -333,7 +333,7 @@ func _process(delta: float) -> void:
 		return
 				
 	bomb_wave_cooldown -= delta
-	if bomb_wave_cooldown <= 0.0:# and run_time >= 30.0:
+	if bomb_wave_cooldown <= 0.0 and run_time >= 15.0:
 		start_bomb_rain()
 		return
 	
@@ -2261,10 +2261,11 @@ func spawn_flying_heart() -> void:
 		holder.queue_free()
 	)
 
-func spawn_hazard_at(x_pos: float, speed_mult: float = 1.0, custom_warn_loops: int = 6) -> void:
+func spawn_hazard_at(x_pos: float, speed_mult: float = 1.0, custom_warn_loops: int = 6, custom_pulse_time: float = 0.13) -> void:
 	var hazard = hazard_scene.instantiate()
 	hazard.track_player = false
 	hazard.warn_loops = custom_warn_loops
+	hazard.warn_pulse_time = custom_pulse_time
 	hazard.position = Vector2(clamp(x_pos, 100.0, 1052.0), 82.0)
 	hazard.fall_speed = 410.0 * speed_mult
 	hazard.add_to_group("hazards")
@@ -2313,7 +2314,7 @@ func show_bomb_rain_banner() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if custom_font:
 		sub.add_theme_font_override("font", custom_font)
-	sub.add_theme_font_size_override(("font_size"), 15)
+	sub.add_theme_font_size_override("font_size", 15)
 	sub.add_theme_color_override("font_color", Color("#FFD43B"))
 	vb.add_child(sub)
 	
@@ -2322,15 +2323,23 @@ func show_bomb_rain_banner() -> void:
 	banner.scale = Vector2(0.7, 0.7)
 	banner.modulate.a = 0.0
 	
-	var tween = create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(banner, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(banner, "modulate:a", 1.0, 0.16)
-	tween.chain().tween_interval(1.1) 
-	tween.chain().set_parallel(true)
-	tween.tween_property(banner, "modulate:a", 0.0, 0.35)
-	tween.tween_property(banner, "position:y", banner.position.y - 24.0, 0.35)
-	await tween.finished
+	var in_tween = create_tween()
+	in_tween.set_parallel(true)
+	in_tween.tween_property(banner, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	in_tween.tween_property(banner, "modulate:a", 1.0, 0.16)
+	await in_tween.finished
+	
+	if not is_instance_valid(banner):
+		return
+	await get_tree().create_timer(1).timeout
+	if not is_instance_valid(banner):
+		return
+		
+	var out_tween = create_tween()
+	out_tween.set_parallel(true)
+	out_tween.tween_property(banner, "modulate:a", 0.0, 0.35)
+	out_tween.tween_property(banner, "position:y", banner.position.y - 24.0, 0.35)
+	await out_tween.finished
 	if is_instance_valid(banner):
 		banner.queue_free()
 		
@@ -2347,15 +2356,15 @@ func start_bomb_rain() -> void:
 		
 	if not game_active or not bomb_wave_active:
 		return
-	 	
+		
 	if game_bg_player and game_bg_player.playing:
 		var t = create_tween()
 		t.tween_property(game_bg_player, "pitch_scale", 1.16, 0.35)
 		
-	flash_screen(Color(1.0, 0.25, 0.2, 0.25),0.35)
+	flash_screen(Color(1.0, 0.25, 0.2, 0.25), 0.35)
 	shake_screen(6.0, 0.22)
 	await show_bomb_rain_banner()
-			
+	
 	if not game_active or not bomb_wave_active:
 		return
 		
@@ -2363,21 +2372,30 @@ func start_bomb_rain() -> void:
 	for i in range(10):
 		slots.append(100.0 + i * 105.0)
 		
-	var patterns := [
-		[0,1,2,3,4,5,6],
-		[3,4,5,6,7,8,9],
-		[2,3,4,5,6,7],
-		[0,2,4,6,8]
-	]
-	patterns.shuffle()
+	var safe_left    := [3,4,5,6,7,8,9]
+	var safe_right   := [0,1,2,3,4,5,6]
+	var safe_middle  := [0,1,2,3,6,7,8,9]
+	var safe_corners := [2,3,4,5,6,7]
+	var alternate    := [0,2,4,6,8]
 	
-	for wave in range(4):
+	var patterns: Array = []
+	if run_time < 30.0:
+		patterns = [safe_left, safe_right]
+	elif run_time < 45.0:
+		patterns = [safe_left, safe_right, safe_middle, safe_corners]
+	else:
+		patterns = [safe_left, safe_right, safe_middle, safe_corners, alternate]
+		
+	var rain_warn_loops: int = 5
+	var rain_pulse_time: float = 0.15
+	
+	for wave in range(patterns.size()):
 		if not game_active or not bomb_wave_active:
 			return
-		var cols: Array = patterns[wave % patterns.size()]
+		var cols: Array = patterns[wave]
 		for idx in cols:
-			spawn_hazard_at(slots[idx], 1.0 + (wave * 0.08), 9)
-		await get_tree().create_timer(2.65).timeout
+			spawn_hazard_at(slots[idx], 1.0 + (wave * 0.06), rain_warn_loops, rain_pulse_time)
+		await get_tree().create_timer(2.0).timeout
 		
 	if not game_active or not bomb_wave_active:
 		return
@@ -2389,14 +2407,11 @@ func start_bomb_rain() -> void:
 		t_back.tween_property(game_bg_player, "pitch_scale", 1.0, 0.4)
 		
 	bomb_wave_active = false
-	bomb_wave_cooldown = randf_range(35.0, 45.0)
+	bomb_wave_cooldown = 15.0
 	_on_timer_timeout()
 	$Timer.start()
-	
-	
-	
-	
-	
+		
+		
 	
 	
 	
