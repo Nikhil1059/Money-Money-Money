@@ -65,6 +65,7 @@ var hazard_scene = preload("res://hazard.tscn")
 var hazard_timer: float = 8.0
 var bomb_wave_active: bool = false
 var bomb_wave_cooldown: float = 35
+var bomb_rain_count: int = 0
 var run_time: float = 0.0
 var gold_active_timer: float = 0.0
 var last_gold_x: float = 576.0
@@ -212,6 +213,7 @@ func begin_normal_run() -> void:
 	stamina_bar.visible = true
 	bomb_wave_active = false
 	bomb_wave_cooldown = 5.0
+	bomb_rain_count = 0
 	if game_bg_player:
 		game_bg_player.pitch_scale = 1.0
 	run_time = 0.0
@@ -361,14 +363,15 @@ func _process(delta: float) -> void:
 func _on_timer_timeout() -> void:
 	var taiyaki = taiyaki_scene.instantiate()
 	var spawn_x: float
-	var speed_scale = clamp(1.0 + (score * 0.0022) + (run_time * 0.0018), 1.0, 1.65)
+	var speed_scale = clamp(1.0 + (run_time * 0.0035) + (score * 0.0014), 1.0, 1.75)
 	
 	if rush_timer <= 0.0:
-		rush_timer = randf_range(8.0, 10)
+		rush_timer = randf_range(8.0, 10.0)
 		gold_active_timer = 3.8
 		var gold_dir = 1.0 if last_spawn_x < 576.0 else -1.0
 		spawn_x = clamp(last_spawn_x + (randf_range(240.0, 380.0) * gold_dir), 110.0, 1042.0)
 		taiyaki.make_gold_bar()
+		taiyaki.speed *= min(speed_scale, 1.42)
 		last_gold_x = spawn_x
 		$Timer.start($Timer.wait_time + 0.55)
 	else:
@@ -380,13 +383,11 @@ func _on_timer_timeout() -> void:
 		if last_spawn_x + offset > 1052.0 or last_spawn_x + offset < 100.0:
 			offset = -offset
 		spawn_x = clamp(last_spawn_x + offset, 100.0, 1052.0)
+		taiyaki.speed_mult = speed_scale
+		
 		
 	last_spawn_x = spawn_x
 	taiyaki.position = Vector2(spawn_x, -50)
-	if "speed" in taiyaki:
-		taiyaki.speed *= speed_scale
-	elif "fall_speed" in taiyaki:
-		taiyaki.fall_speed *= speed_scale
 	taiyaki.add_to_group("active_bills")
 	add_child(taiyaki)
 
@@ -635,6 +636,7 @@ func _on_menu_button_pressed() -> void:
 	get_tree().call_group("hazards", "queue_free")
 	if not menu_bg_player.playing:
 		switch_music(false)
+	bomb_rain_count = 0
 	
 func spawn_thief() -> void:
 	var thief = thief_scene.instantiate()
@@ -939,12 +941,13 @@ func shake_screen(intensity: float = 8.0, duration: float = 0.22) -> void:
 		tween.tween_property(cam, "offset", offset, 0.03)
 	tween.tween_property(cam, "offset", Vector2.ZERO, 0.03)
 	
-func flash_screen(flash_color: Color, duration: float = 0.28) -> void:
+func flash_screen(flash_color: Color, duration: float = 0.28, hold_time: float = 0.0) -> void:
 	var flash: ColorRect = $ShopLayer/ScreenFlash
 	flash.color = flash_color
 	var tween = create_tween()
-	tween.tween_property(flash, "color:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	
+	if hold_time > 0.0:
+		tween.tween_interval(hold_time)
+	tween.tween_property(flash, "color:a", 0.0,duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 func make_cursor_tex(path: String, target_size: int = 32) -> ImageTexture:
 	var img: Image = load(path).get_image()
 	img.resize(target_size, target_size, Image.INTERPOLATE_NEAREST)
@@ -2271,9 +2274,18 @@ func spawn_hazard_at(x_pos: float, speed_mult: float = 1.0, custom_warn_loops: i
 	hazard.add_to_group("hazards")
 	add_child(hazard)
 	
-func show_bomb_rain_banner() -> void:
+const BOMB_RAIN_MESSAGES := [
+	"BOMBS INCOMING WATCHOUT!!",
+	"HERE YOU GO AGAIN!",
+	"THIRD TIME'S THE CHARM!",
+	"WOAH, YOU MADE IT THIS FAR?!"
+	
+]
+	
+func show_bomb_rain_banner(wave_index: int = 0) -> void:
 	var vp = get_viewport().get_visible_rect().size
 	var custom_font = $LossLabel.get_theme_font("font")
+	var msg_index = clampi(wave_index, 0, BOMB_RAIN_MESSAGES.size() - 1)
 	
 	var banner = PanelContainer.new()
 	banner.custom_minimum_size = Vector2(480, 0)
@@ -2300,7 +2312,7 @@ func show_bomb_rain_banner() -> void:
 	banner.add_child(vb)
 	
 	var title = Label.new()
-	title.text = "BOMBS INCOMING!!"
+	title.text = BOMB_RAIN_MESSAGES[msg_index]
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if custom_font:
 		title.add_theme_font_override("font", custom_font)
@@ -2310,7 +2322,7 @@ func show_bomb_rain_banner() -> void:
 	vb.add_child(title)
 	
 	var sub = Label.new()
-	sub.text = "Avoid the bombs or atleast try idk!"
+	sub.text = "Avoid the bombs or atleast tryyy!!"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if custom_font:
 		sub.add_theme_font_override("font", custom_font)
@@ -2361,9 +2373,13 @@ func start_bomb_rain() -> void:
 		var t = create_tween()
 		t.tween_property(game_bg_player, "pitch_scale", 1.16, 0.35)
 		
-	flash_screen(Color(1.0, 0.25, 0.2, 0.25), 0.35)
+	flash_screen(Color(1.0, 0.25,0.2, 0.30), 0.75, 0.45)
 	shake_screen(6.0, 0.22)
-	await show_bomb_rain_banner()
+	
+	var current_wave_idx := bomb_rain_count
+	bomb_rain_count += 1
+	await show_bomb_rain_banner(current_wave_idx)
+	
 	
 	if not game_active or not bomb_wave_active:
 		return
@@ -2395,7 +2411,7 @@ func start_bomb_rain() -> void:
 		var cols: Array = patterns[wave]
 		for idx in cols:
 			spawn_hazard_at(slots[idx], 1.0 + (wave * 0.06), rain_warn_loops, rain_pulse_time)
-		await get_tree().create_timer(2.0).timeout
+		await get_tree().create_timer(3.1).timeout
 		
 	if not game_active or not bomb_wave_active:
 		return

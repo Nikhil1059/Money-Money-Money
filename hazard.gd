@@ -7,6 +7,10 @@ var track_speed: float = 240.0
 var track_player: bool = true
 var warn_loops: int = 6
 var warn_pulse_time: float = 0.13
+var bomb_visual: Node2D
+var fuse_emitter: CPUParticles2D
+var trail_emitter: CPUParticles2D
+
 
 @onready var main_scene = get_parent()
 
@@ -57,7 +61,7 @@ func _ready() -> void:
 	warn_group.add_child(warn)
 	
 	#continaer for the bomb
-	var bomb_visual = Node2D.new()
+	bomb_visual = Node2D.new()
 	bomb_visual.visible= false
 	add_child(bomb_visual)
 	
@@ -106,6 +110,52 @@ func _ready() -> void:
 	spark.color = Color(1.0, 0.78, 0.15)
 	bomb_visual.add_child(spark)
 	
+	var puff_img = Image.create(5, 5, false,Image.FORMAT_RGBA8)
+	puff_img.fill(Color.WHITE)
+	var puff_tex = ImageTexture.create_from_image(puff_img)
+	
+	#1 buring wick
+	fuse_emitter = CPUParticles2D.new()
+	fuse_emitter.texture = puff_tex
+	fuse_emitter.position = Vector2(6, -30)
+	fuse_emitter.z_index = 2
+	fuse_emitter.emitting = false
+	fuse_emitter.amount = 10
+	fuse_emitter.lifetime = 0.28
+	fuse_emitter.explosiveness = 0.25
+	fuse_emitter.direction = Vector2(0.35, -1.0).normalized()
+	fuse_emitter.spread = 55.0
+	fuse_emitter.initial_velocity_min = 35.0
+	fuse_emitter.initial_velocity_max = 85.0
+	fuse_emitter.gravity = Vector2(0, 140)
+	fuse_emitter.scale_amount_min = 0.45
+	fuse_emitter.scale_amount_max = 0.95
+	var fuse_grad = Gradient.new()
+	fuse_grad.set_color(0, Color(1.0, 0.95, 0.45, 1.0))
+	fuse_grad.set_color(1, Color(1.0, 0.28, 0.05, 0.0))
+	fuse_emitter.color_ramp = fuse_grad
+	bomb_visual.add_child(fuse_emitter)
+	
+	#2 fallinf smoke
+	trail_emitter = CPUParticles2D.new()
+	trail_emitter.texture = puff_tex
+	trail_emitter.local_coords = false
+	trail_emitter.z_index = -1
+	trail_emitter.emitting = false
+	trail_emitter.amount = 18
+	trail_emitter.lifetime = 0.36
+	trail_emitter.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	trail_emitter.gravity = Vector2(0, -40)
+	trail_emitter.initial_velocity_min = 5.0
+	trail_emitter.initial_velocity_max = 22.0
+	trail_emitter.scale_amount_min = 0.55
+	trail_emitter.scale_amount_max = 1.25
+	var trail_grad = Gradient.new()
+	trail_grad.set_color(0, Color(1.0, 0.55, 0.15, 0.75))
+	trail_grad.set_color(1, Color(0.22, 0.22, 0.26, 0.0))
+	trail_emitter.color_ramp = trail_grad
+	add_child(trail_emitter)
+	
 	var spark_tween = create_tween().set_loops()
 	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.35, 0.1, 1.0), 0.1)
 	spark_tween.tween_property(spark, "modulate", Color(1.0, 0.95, 0.4, 1.0), 0.1)
@@ -119,6 +169,8 @@ func _ready() -> void:
 	await get_tree().create_timer(0.18).timeout
 	
 	warn_group.queue_free()
+	fuse_emitter.emitting = true
+	trail_emitter.emitting = true
 	bomb_visual.visible = true
 	is_telegraphing = false
 	set_deferred("monitoring", true)
@@ -141,6 +193,11 @@ func _on_body_entered(body: Node2D) -> void:
 	if is_telegraphing:
 		return
 	if body.name == "Player" and main_scene.game_active:
+		if fuse_emitter:
+			fuse_emitter.emitting = false
+		if trail_emitter:
+			trail_emitter.emitting = false
+			
 		set_deferred("monitoring", false)
 		spawn_boom_puff(Color(1.0, 0.42, 0.12, 0.95))
 		if main_scene.has_method("play_bomb_sfx"):
@@ -148,6 +205,10 @@ func _on_body_entered(body: Node2D) -> void:
 		main_scene.lose_heart()
 		queue_free()
 	elif body.name == "Ground":
+		if fuse_emitter:
+			fuse_emitter.emitting = false
+		if trail_emitter:
+			trail_emitter.emitting = false
 		set_deferred("monitoring", false)
 		spawn_boom_puff(Color(0.35, 0.35, 0.38, 0.85))
 		if main_scene.has_method("play_bomb_sfx"):

@@ -11,6 +11,7 @@ var flutter_time: float = randf() * TAU
 var flutter_speed: float = randf_range(2.2, 3.2)
 var base_scale_x: float = 1.0
 var is_gold: bool = false
+var speed_mult: float = 1.0
 
 @onready var main_scene = get_parent()
 @onready var sprite: Sprite2D = $Sprite2D
@@ -19,8 +20,8 @@ var is_gold: bool = false
 func _ready() -> void:
 	start_x = position.x
 	base_scale_x = sprite.scale.x
-	if bonus == 1:
-		speed = randf_range(210.0, 270.0)
+	if not is_gold:
+		speed = randf_range(210.0, 270.0) * speed_mult
 	time_passed = randf_range(0.0, TAU)
 
 func _process(delta: float) -> void:
