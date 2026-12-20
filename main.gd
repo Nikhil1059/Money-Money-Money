@@ -18,6 +18,10 @@ var max_hearts: int = 3
 
 var game_active: bool = false
 
+var welcome_active: bool = false
+var welcome_overlay: Control
+var welcome_dismissing: bool = false
+
 
 const SAVE_PATH := "user://savegame.save"
 @export var debug_start_money: int = 0
@@ -205,9 +209,7 @@ func _ready() -> void:
 	setup_leaderboard_ui()
 	setup_stamina_bar()
 	
-	if debug_force_tutorial or not tutorial_done:
-		await get_tree().create_timer(0.45).timeout
-		start_tutorial()
+	show_welcome_screen()
 	
 func start_game() -> void:
 	if debug_force_tutorial or not tutorial_done:
@@ -980,6 +982,15 @@ func make_cursor_tex(path: String, target_size: int = 32) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 	
 func _input(event: InputEvent) -> void:
+	if welcome_active:
+		if not welcome_dismissing:
+			var valid_key: bool = (event is InputEventKey and event.pressed and not event.echo)
+			var valid_click: bool = (event is InputEventMouseButton and event.pressed)
+			if valid_key or valid_click:
+				dismiss_welcome_screen()
+				get_viewport().set_input_as_handled()
+		return
+		
 	if event.is_action_pressed("ui_cancel"):
 		if game_active and not is_starting_transition:
 			toggle_pause()
@@ -2472,6 +2483,103 @@ func activate_money_cheat() -> void:
 	
 func get_upgrade_points() -> int:
 	return (speed_level - 1) + magnet_level + heart_level
+	
+func show_welcome_screen() -> void:
+	welcome_active = true
+	welcome_dismissing = false
+	$ShopLayer/BankPill.visible = false
+	$StartScreen/VBoxContainer.visible = false
+	$StartScreen/CornerButtons.visible = false
+	
+	var vp = get_viewport().get_visible_rect().size
+	var custom_font = $LossLabel.get_theme_font("font")
+	
+	welcome_overlay = Control.new()
+	welcome_overlay.name = "WelcomeOverlay"
+	welcome_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	welcome_overlay.size = vp
+	welcome_overlay.z_index= 80
+	welcome_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	$ShopLayer.add_child(welcome_overlay)
+	
+	#dark backdrop
+	var bg = ColorRect.new()
+	bg.color = Color(0.05, 0.06, 0.09, 0.88)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	welcome_overlay.add_child(bg)
+	
+	#Center content stack
+	var center = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	welcome_overlay.add_child(bg)
+	
+	#Center content
+	var center1 = CenterContainer.new()
+	center1.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center1.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	welcome_overlay.add_child(center1)
+	
+	var vbox = VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_contant_override("separation", 10)
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(vbox)
+	
+	var small_lbl = Label.new()
+	small_lbl.text = "WELCOME TO"
+	small_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if custom_font:
+		small_lbl.add_theme_font_override("font", custom_font)
+	small_lbl.add_theme_font_size_override("font_size", 22)
+	small_lbl.modulate.a = 0.0
+	vbox.add_child(small_lbl)
+	
+	var title_lbl = Label.new()
+	title_lbl.name = "WelcomeTitle"
+	title_lbl.text = "MONEY MONEY MONEY"
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if custom_font:
+		title_lbl.add_theme_font_override("font", custom_font)
+	title_lbl.add_theme_font_size_override("font_size", 56)
+	title_lbl.add_theme_color_override("font_color", Color("#FFD43B"))
+	title_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.07, 1.0))
+	title_lbl.add_theme_constant_override("outline_size", 8)
+	title_lbl.modulate.a = 0.0
+	vbox.add_child(title_lbl)
+	
+	#Accent gold bar
+	var bar_holder = CenterContainer.new()
+	vbox.add_child(bar_holder)
+	var accent_bar = ColorRect.new()
+	accent_bar.color = Color("#FFD43B")
+	accent_bar.custom_minimum_size = Vector2(0, 4)
+	bar_holder.add_child(accent_bar)
+	
+	#Spacer
+	var spacer = Control.new()
+	spacer.custom_minimum_size = Vector2(0, 56)
+	vbox.add_child(spacer)
+	
+	var prompt_lbl = Label.new()
+	prompt_lbl.text = "PRESS ANY KEY OR CLICK TO START"
+	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if custom_font:
+		prompt_lbl.add_theme_font_override("font", custom_font)
+	prompt_lbl.add_theme_font_size_override("font_size", 20)
+	prompt_lbl.add_theme_color_override("font_color", Color("#EEF2F7"))
+	prompt_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.07, 1.0))
+	prompt_lbl.add_theme_constant_override("outline_size", 4)
+	prompt_lbl.modulate.a = 0.0
+	vbox.add_child(prompt_lbl)
+	
+	#intro
+	await get_tree().process_frame
+	title_lbl.pivot_offset = title_lbl.size*0.5
+	title_lbl.scale = Vector2(0.85, 0.85)
+	
+	
 	
 		
 		

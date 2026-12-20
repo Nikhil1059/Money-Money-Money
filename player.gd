@@ -26,6 +26,7 @@ var game_over: bool = false
 var is_landing: bool = false
 var speed_multiplayer: float = 1.0
 var fall_lines: CPUParticles2D
+var slide_dust: CPUParticles2D
 
 @onready var anim: AnimatedSprite2D = $AnimatedSprite2D
 var skin_suffix: String = ""
@@ -47,10 +48,10 @@ func _ready() -> void:
 	fall_lines.texture = streak_tex
 	fall_lines.local_coords = false
 	fall_lines.z_index = 0
-	fall_lines.position = Vector2(0, 12)
+	fall_lines.position = Vector2(0, 22)
 	fall_lines.emitting = false
 	fall_lines.amount = 14
-	fall_lines.lifetime = 0.28
+	fall_lines.lifetime = 0.22
 	fall_lines.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
 	fall_lines.emission_rect_extents = Vector2(22, 6)
 	fall_lines.direction = Vector2(0, -1)
@@ -68,7 +69,37 @@ func _ready() -> void:
 	anim.z_index = 1
 	add_child(fall_lines)
 	move_child(fall_lines, 0)
-
+	
+	var dirt_img = Image.create(3, 3, false, Image.FORMAT_RGBA8)
+	dirt_img.fill(Color.WHITE)
+	var dirt_tex = ImageTexture.create_from_image(dirt_img)
+	
+	var col: CollisionShape2D = $CollisionShape2D
+	var feet_y: float = col.position.y
+	if col.shape is RectangleShape2D:
+		feet_y += (col.shape.size.y * 0.5) * col.scale.y
+	elif col.shape is CapsuleShape2D:
+		feet_y += (col.shape.height * 0.5) * col.scale.y
+	
+	slide_dust = CPUParticles2D.new()
+	slide_dust.texture = dirt_tex
+	slide_dust.local_coords = false
+	slide_dust.z_index = 15
+	slide_dust.position = Vector2(0, feet_y - 2.0)
+	slide_dust.emitting = false
+	slide_dust.amount = 14
+	slide_dust.lifetime = 0.32
+	slide_dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	slide_dust.direction = Vector2(-1, -0.45).normalized()
+	slide_dust.spread = 28.0
+	slide_dust.initial_velocity_min = 45.0
+	slide_dust.initial_velocity_max = 120.0
+	slide_dust.gravity = Vector2(0, 480)
+	slide_dust.scale_amount_min = 0.7
+	slide_dust.scale_amount_max = 1.3
+	slide_dust.color = Color(0.56, 0.43, 0.30, 0.92)
+	add_child(slide_dust)
+	
 func _physics_process(delta: float) -> void:
 	if not has_started:
 		return 
@@ -96,7 +127,7 @@ func _physics_process(delta: float) -> void:
 				get_parent().start_game()
 		else:
 			if fall_lines:
-				fall_lines.emitting = velocity.y > 180.0
+				fall_lines.emitting = (not is_on_floor() and velocity.y > 380.0 and not game_over)
 			anim.play("Fall" + skin_suffix)
 		return
 	if game_over:
@@ -111,6 +142,8 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0
 		if fall_lines:
 			fall_lines.emitting = false
+		if slide_dust:
+			slide_dust.emitting = false
 		anim.play("Confused" + skin_suffix) 
 		return
 	
@@ -141,9 +174,18 @@ func _physics_process(delta: float) -> void:
 		velocity.x = lerp(SLIDE_SPEED, WALK_SPEED * 0.5, progress) * slide_direction
 		anim.play("Slide" + skin_suffix)
 		
+		if slide_dust:
+			slide_dust.position.x =-slide_direction * 10.0
+			slide_dust.direction = Vector2(-slide_direction, -0.45).normalized()
+			slide_dust.emitting = is_on_floor()
+		
 		if slide_timer <= 0.0:
 			is_sliding = false
+			if slide_dust:
+				slide_dust.emitting = false
 	else:
+		if slide_dust:
+			slide_dust.emitting = false
 		var target_speed = (RUN_SPEED if is_running else WALK_SPEED) * speed_multiplayer
 		if direction != 0:
 			if sign(direction) != sign(last_facing):
