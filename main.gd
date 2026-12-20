@@ -20,7 +20,7 @@ var game_active: bool = false
 
 
 const SAVE_PATH := "user://savegame.save"
-@export var debug_start_money: int = 1200
+@export var debug_start_money: int = 0
 @export var debug_force_tutorial: bool = false
 var tutorial_done: bool = false
 var music_volume: float = 1.0
@@ -28,10 +28,14 @@ var music_muted: bool = false
 var sfx_volume: float = 1.0
 var sfx_muted: bool = false
 var screen_shake_enabled: bool = true
+var last_bomb_sfx_time: int = 0
 
 var player_name: String = ""
 var player_id: String = ""
 var best_score: int = 0
+const CHEAT_CODE := "agabuga"
+const CHEAT_AMOUNT: int = 500
+var cheat_buffer: String = ""
 
 func get_music_target_db(paused_duck: bool = false) -> float:
 	if music_muted or music_volume <= 0.001:
@@ -54,8 +58,8 @@ var heart_level: int = 0
 const SKINS := [
 	{"name": "Default", "suffix": "", "cost": 0},
 	{"name": "Female", "suffix": "_Female", "cost": 0},
-	{"name": "Robot", "suffix": "_Robot", "cost": 120},
-	{"name": "Zombie", "suffix": "_Zombie", "cost": 210}
+	{"name": "Robot", "suffix": "_Robot", "cost": 30},
+	{"name": "Zombie", "suffix": "_Zombie", "cost": 50}
 ]
 var unlocked_skins: Array = [0, 1]
 var equipped_skin: int = 0
@@ -64,7 +68,7 @@ var viewed_skin: int = 0
 var hazard_scene = preload("res://hazard.tscn")
 var hazard_timer: float = 8.0
 var bomb_wave_active: bool = false
-var bomb_wave_cooldown: float = 35
+var bomb_wave_cooldown: float = 15
 var bomb_rain_count: int = 0
 var run_time: float = 0.0
 var gold_active_timer: float = 0.0
@@ -107,6 +111,10 @@ func play_sfx(stream: AudioStream, pitch_min: float = 1.0, pitch_max: float = 1.
 	player.finished.connect(player.queue_free)
 	
 func play_bomb_sfx() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - last_bomb_sfx_time < 160:
+		return
+	last_bomb_sfx_time = now
 	play_sfx(sfx_bomb, 0.95, 1.05, 1.0)
 	
 func play_landing_sfx() -> void:
@@ -212,14 +220,14 @@ func begin_normal_run() -> void:
 	stamina_bar.value = max_stamina
 	stamina_bar.visible = true
 	bomb_wave_active = false
-	bomb_wave_cooldown = 5.0
+	bomb_wave_cooldown = 15.0
 	bomb_rain_count = 0
 	if game_bg_player:
 		game_bg_player.pitch_scale = 1.0
 	run_time = 0.0
 	gold_active_timer = 0.0
 	last_gold_x = 576.0
-	next_heart_milestone = 10
+	next_heart_milestone = 67
 	rush_timer = randf_range(5.5, 7.5)
 	hazard_timer = randf_range(9.0, 11.5)
 	thief_timer = randf_range(18.0, 22.0)
@@ -345,25 +353,29 @@ func _process(delta: float) -> void:
 	if run_time >= 8.0:
 		hazard_timer -= delta
 		if hazard_timer <= 0.0:
-			#gradually lower interval
+			var upg = get_upgrade_points()
 			var time_ramp = run_time * 0.03
 			var score_ramp = score * 0.02
-			hazard_timer = max(4.0, randf_range(7.2, 9.2) - time_ramp - score_ramp)
+			var upg_ramp = upg * 0.14
+			hazard_timer = max(3.0,randf_range(7.2, 9.2) - time_ramp - score_ramp - upg_ramp)
 			spawn_hazard(gold_active_timer > 0.0)
 			
 				
 	if run_time >= 18.0:
 		thief_timer -= delta
 		if thief_timer <= 0.0:
-			thief_timer = max(12.0, randf_range(18.0, 24.0) - (score * 0.04))
+			var upg = get_upgrade_points()
+			thief_timer = max(9.0, randf_range(18.0, 24.0) - (score * 0.04) - (upg * 0.35))
 			spawn_thief()
 		
 		
 	
 func _on_timer_timeout() -> void:
+	var upg = get_upgrade_points()
 	var taiyaki = taiyaki_scene.instantiate()
 	var spawn_x: float
-	var speed_scale = clamp(1.0 + (run_time * 0.0035) + (score * 0.0014), 1.0, 1.75)
+	var speed_scale = clamp(1.0 + (run_time * 0.0035) + (score * 0.0014) + (upg * 0.025), 1.0, 1.75 + (upg * 0.02))
+	
 	
 	if rush_timer <= 0.0:
 		rush_timer = randf_range(8.0, 10.0)
@@ -405,10 +417,10 @@ func update_score(points: int = 1) -> void:
 		if hearts < max_hearts:
 			spawn_flying_heart()
 	
-func spawn_floating_text(world_pos: Vector2, amount: int) -> void:
+func spawn_floating_text(world_pos: Vector2, amount: int, on_top:bool = false) -> void:
 	var lbl = Label.new()
 	lbl.text = "+$" + str(amount)
-	lbl.z_index = 20
+	lbl.z_index = 100 if on_top else 20
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if amount > 1:
 		play_sfx(sfx_gold, 0.98, 1.04, 1.5)
@@ -420,13 +432,16 @@ func spawn_floating_text(world_pos: Vector2, amount: int) -> void:
 	var custom_font = $LossLabel.get_theme_font("font")
 	if custom_font:
 		lbl.add_theme_font_override("font", custom_font)
-	lbl.add_theme_font_size_override("font_size", 26 if amount > 1 else 20)
+	lbl.add_theme_font_size_override("font_size", 32 if on_top else 26 if amount > 1 else 20)
 	lbl.add_theme_color_override("font_color", Color("#FFD15C") if amount > 1 else Color("#5CFF7A"))
 	lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
 	lbl.add_theme_constant_override("outline_size", 4)
 	
 	lbl.position = world_pos + Vector2(randf_range(-18.0, 18), -28.0)
-	add_child(lbl)
+	if on_top:
+		$ShopLayer.add_child(lbl)
+	else:
+		add_child(lbl)
 	
 	await get_tree().process_frame
 	lbl.pivot_offset = lbl.size / 2.0
@@ -678,7 +693,8 @@ func spawn_hazard(near_gold: bool = false) -> void:
 		var spread = max(45.0, 180.0 - (run_time * 1.6))
 		target_x = last_gold_x + randf_range(-spread, spread)
 	hazard.position = Vector2(clamp(target_x, 100.0, 1052.0), 82.0)
-	var fall_scale = clamp(1.0 + (score * 0.002) + (run_time * 0.0015), 1.0, 1.55)
+	var upg = get_upgrade_points()
+	var fall_scale = clamp(1.0 + (score * 0.002) + (run_time * 0.0015) + (upg* 0.02), 1.0, 1.55+ (upg * 0.015))
 	hazard.fall_speed = randf_range(330.0, 390.0) * fall_scale
 	hazard.add_to_group("hazards")
 	add_child(hazard)
@@ -743,9 +759,9 @@ func update_shop_ui() -> void:
 	%MenuBankLabel.text = "$" + format_money(bank_money)
 	
 	var list = $ShopLayer/ShopPanel/CenterContainer/ShopList
-	var speed_cost = speed_level * 25
-	var magnet_cost = (magnet_level + 1) * 60
-	var heart_cost = (heart_level + 1) * 100
+	var speed_cost = speed_level * 8
+	var magnet_cost = (magnet_level + 1) * 10
+	var heart_cost = (heart_level + 1) * 20
 
 	list.get_node("SpeedRow/SpeedLabel").text = "Move Speed (Lv. " + str(speed_level) + ")"
 	list.get_node("SpeedRow/BuySpeedButton").text = "MAX" if speed_level >= 5 else "$" + str(speed_cost)
@@ -821,7 +837,7 @@ func _on_close_settings_button_pressed() -> void:
 	play_sfx(sfx_switch_1, 0.98, 1.04, 0.0)
 	if settings_backdrop:
 		settings_backdrop.visible = false
-	await close_panel_to_button($ShopLayer/	SettingsPanel, $StartScreen/CornerButtons/SettingsButton)
+	await close_panel_to_button($ShopLayer/SettingsPanel, $StartScreen/CornerButtons/SettingsButton)
 	$StartScreen/VBoxContainer.visible = true
 	$StartScreen/CornerButtons.visible = true
 	$ShopLayer/BankPill/MenuBankHud.visible = true
@@ -871,7 +887,7 @@ func _toggle_upgrade_info(btn: Control, text: String) -> void:
 
 	
 func _on_buy_speed_button_pressed() -> void:
-	var cost = speed_level * 25
+	var cost = speed_level * 8
 	if speed_level < 5 and bank_money >= cost:
 		bank_money -= cost
 		speed_level += 1
@@ -879,7 +895,7 @@ func _on_buy_speed_button_pressed() -> void:
 		play_sfx(sfx_buy, 0.98, 1.04, 0.5)
 		update_shop_ui()
 func _on_buy_magnet_button_pressed() -> void:
-	var cost = (magnet_level + 1) * 60
+	var cost = (magnet_level + 1) * 10
 	if magnet_level < 5 and bank_money >= cost:
 		bank_money -= cost
 		magnet_level += 1
@@ -888,7 +904,7 @@ func _on_buy_magnet_button_pressed() -> void:
 		update_shop_ui()
 		
 func _on_buy_heart_button_pressed() -> void:
-	var cost =(heart_level + 1) * 100
+	var cost =(heart_level + 1) * 20
 	if heart_level < 3 and bank_money >= cost:
 		bank_money -= cost
 		heart_level += 1
@@ -959,6 +975,13 @@ func _input(event: InputEvent) -> void:
 			toggle_pause()
 			get_viewport().set_input_as_handled()
 			return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if not (lb_name_input and is_instance_valid(lb_name_input) and lb_name_input.has_focus()):
+			if event.unicode >= 32 and event.unicode <= 126:
+				cheat_buffer = (cheat_buffer + char(event.unicode).to_lower()).right(CHEAT_CODE.length())
+				if cheat_buffer == CHEAT_CODE:
+					cheat_buffer = ""
+					activate_money_cheat()
 			
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		Input.set_custom_mouse_cursor(cursor_click, Input.CURSOR_ARROW, Vector2(4, 4))
@@ -2426,6 +2449,18 @@ func start_bomb_rain() -> void:
 	bomb_wave_cooldown = 15.0
 	_on_timer_timeout()
 	$Timer.start()
+	
+func activate_money_cheat() -> void:
+	bank_money += CHEAT_AMOUNT
+	save_game()
+	update_shop_ui()
+	play_sfx(sfx_gold, 1.0, 1.08, 1.5)
+	flash_screen(Color(1.0, 0.85, 0.2, 0.25), 0.35)
+	spawn_floating_text(get_viewport().get_visible_rect().size * 0.5, CHEAT_AMOUNT, true)
+	
+func get_upgrade_points() -> int:
+	return (speed_level - 1) + magnet_level + heart_level
+	
 		
 		
 	
