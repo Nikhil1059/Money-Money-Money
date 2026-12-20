@@ -10,6 +10,8 @@ var warn_pulse_time: float = 0.13
 var bomb_visual: Node2D
 var fuse_emitter: CPUParticles2D
 var trail_emitter: CPUParticles2D
+var fall_gravity: float = 980.0
+
 
 
 @onready var main_scene = get_parent()
@@ -184,6 +186,7 @@ func _process(delta: float) -> void:
 				global_position.x = move_toward(global_position.x, target_x, track_speed * delta)
 		return
 		
+	fall_speed += fall_gravity * delta
 	position.y += fall_speed * delta
 	rotation += spin_speed * delta
 	if position.y > 700:
@@ -215,7 +218,7 @@ func _on_body_entered(body: Node2D) -> void:
 			main_scene.play_bomb_sfx()
 		#dust when it slams on the floor whoaaahh
 		if main_scene.has_method("shake_screen"):
-			main_scene.shake_screen(4.0, 0.14)
+			main_scene.shake_screen(6.5, 0.18)
 		queue_free()
 		
 func make_circle(radius: float, points:int) -> PackedVector2Array:

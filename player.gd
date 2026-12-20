@@ -25,6 +25,7 @@ var has_started: bool = false
 var game_over: bool = false
 var is_landing: bool = false
 var speed_multiplayer: float = 1.0
+var fall_lines: CPUParticles2D
 
 @onready var anim: AnimatedSprite2D = $AnimatedSprite2D
 var skin_suffix: String = ""
@@ -32,6 +33,41 @@ var skin_suffix: String = ""
 func set_skin_suffix(new_suffix: String) -> void:
 	skin_suffix = new_suffix
 	$AnimatedSprite2D.play("Idle" + skin_suffix)
+
+func _ready() -> void:
+	var streak_img  = Image.create(2, 18, false, Image.FORMAT_RGBA8)
+	for y in range(18):
+		var t = float(y) / 17.0
+		var alpha = sin(t * PI)
+		streak_img.set_pixel(0, y, Color(1.0, 1.0, 1.0, alpha))
+		streak_img.set_pixel(1, y, Color(1.0, 1.0, 1.0, alpha))
+	var streak_tex = ImageTexture.create_from_image(streak_img)
+	
+	fall_lines = CPUParticles2D.new()
+	fall_lines.texture = streak_tex
+	fall_lines.local_coords = false
+	fall_lines.z_index = 0
+	fall_lines.position = Vector2(0, 12)
+	fall_lines.emitting = false
+	fall_lines.amount = 14
+	fall_lines.lifetime = 0.28
+	fall_lines.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fall_lines.emission_rect_extents = Vector2(22, 6)
+	fall_lines.direction = Vector2(0, -1)
+	fall_lines.spread = 4.0
+	fall_lines.gravity = Vector2.ZERO
+	fall_lines.initial_velocity_min = 90.0
+	fall_lines.initial_velocity_max = 170.0
+	fall_lines.scale_amount_min = 0.7
+	fall_lines.scale_amount_max = 1.4
+	
+	var grad = Gradient.new()
+	grad.set_color(0, Color(1.0, 1.0, 1.0, 0.72))
+	grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	fall_lines.color_ramp = grad
+	anim.z_index = 1
+	add_child(fall_lines)
+	move_child(fall_lines, 0)
 
 func _physics_process(delta: float) -> void:
 	if not has_started:
@@ -42,22 +78,26 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.y += GRAVITY * delta
 	if is_intro:
+		move_and_slide()
 		if is_on_floor():
+			if fall_lines:
+				fall_lines.emitting = false
 			anim.play("Duck" + skin_suffix)
 			velocity.x = 0
-			move_and_slide()
 			if not is_landing:
 				is_landing = true
 				get_parent().shake_screen(11.0, 0.24)
-				if get_parent().play_landing_sfx():
-					get_parent().play_landing_sfx()
+				get_parent().play_landing_sfx()
 				spawn_land_dust()
 				await get_tree().create_timer(0.45).timeout
+				if not has_started or not is_intro:
+					return
 				is_intro = false
 				get_parent().start_game()
 		else:
+			if fall_lines:
+				fall_lines.emitting = velocity.y > 180.0
 			anim.play("Fall" + skin_suffix)
-			move_and_slide()
 		return
 	if game_over:
 		if not is_on_floor():
@@ -69,9 +109,11 @@ func _physics_process(delta: float) -> void:
 			move_and_slide()
 			return
 		velocity.x = 0
+		if fall_lines:
+			fall_lines.emitting = false
 		anim.play("Confused" + skin_suffix) 
 		return
-		
+	
 	if cooldown_timer > 0.0:
 		cooldown_timer -= delta
 	if turn_timer > 0.0:
@@ -129,6 +171,8 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0, target_speed)
 			anim.play("Idle" + skin_suffix)
 	move_and_slide()
+	if fall_lines:
+		fall_lines.emitting = (not is_on_floor() and velocity.y > 260.0 and not game_over)
 func spawn_land_dust() -> void:
 	var img = Image.create(3, 3, false, Image.FORMAT_RGBA8)
 	img.fill(Color.WHITE)

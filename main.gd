@@ -29,6 +29,7 @@ var sfx_volume: float = 1.0
 var sfx_muted: bool = false
 var screen_shake_enabled: bool = true
 var last_bomb_sfx_time: int = 0
+var music_tween: Tween
 
 var player_name: String = ""
 var player_id: String = ""
@@ -374,7 +375,7 @@ func _on_timer_timeout() -> void:
 	var upg = get_upgrade_points()
 	var taiyaki = taiyaki_scene.instantiate()
 	var spawn_x: float
-	var speed_scale = clamp(1.0 + (run_time * 0.0035) + (score * 0.0014) + (upg * 0.025), 1.0, 1.75 + (upg * 0.02))
+	var speed_scale = clamp(1.15 + (run_time * 0.0042) + (score * 0.0016) + (upg * 0.025), 1.15, 1.95 + (upg * 0.02))
 	
 	
 	if rush_timer <= 0.0:
@@ -645,6 +646,15 @@ func _on_menu_button_pressed() -> void:
 	$Player.is_landing = false
 	$Player.position = Vector2(576, -60)
 	$Player.velocity = Vector2.ZERO
+	$Player.is_sliding = false
+	$Player.slide_timer = 0.0
+	$Player.cooldown_timer = 0.0
+	$Player.turn_timer = 0.0
+	$Player.is_running = false
+	if $Player.fall_lines:
+		$Player.fall_lines.emitting = false
+	$Player.anim.play("Idle" + $Player.skin_suffix)
+	
 	$StartScreen.visible = true
 	$ShopLayer/BankPill/MenuBankHud.visible = true
 	$ShopLayer/BankPill.visible = true
@@ -695,7 +705,7 @@ func spawn_hazard(near_gold: bool = false) -> void:
 	hazard.position = Vector2(clamp(target_x, 100.0, 1052.0), 82.0)
 	var upg = get_upgrade_points()
 	var fall_scale = clamp(1.0 + (score * 0.002) + (run_time * 0.0015) + (upg* 0.02), 1.0, 1.55+ (upg * 0.015))
-	hazard.fall_speed = randf_range(330.0, 390.0) * fall_scale
+	hazard.fall_speed = randf_range(440.0, 500.0) * fall_scale
 	hazard.add_to_group("hazards")
 	add_child(hazard)
 	
@@ -991,15 +1001,17 @@ func _input(event: InputEvent) -> void:
 		Input.set_custom_mouse_cursor(cursor_arrow, Input.CURSOR_POINTING_HAND, Vector2(4, 4))
 		
 func switch_music(to_gameplay: bool) -> void:
+	if music_tween and music_tween.is_valid():
+		music_tween.kill()
 	var fade_in = game_bg_player if to_gameplay else menu_bg_player
 	var fade_out = menu_bg_player if to_gameplay else game_bg_player
 	if not fade_in.playing:
 		fade_in.volume_db = -40.0
 		fade_in.play()
-	var tween = create_tween().set_parallel(true)
-	tween.tween_property(fade_in, "volume_db", get_music_target_db(false), 0.45)
-	tween.tween_property(fade_out, "volume_db", -45.0, 0.45)
-	tween.chain().tween_callback(fade_out.stop)
+	music_tween = create_tween().set_parallel(true)
+	music_tween.tween_property(fade_in, "volume_db", get_music_target_db(false), 0.45)
+	music_tween.tween_property(fade_out, "volume_db", -45.0, 0.45)
+	music_tween.chain().tween_callback(fade_out.stop)
 	
 var pause_backdrop: ColorRect
 
@@ -2293,7 +2305,7 @@ func spawn_hazard_at(x_pos: float, speed_mult: float = 1.0, custom_warn_loops: i
 	hazard.warn_loops = custom_warn_loops
 	hazard.warn_pulse_time = custom_pulse_time
 	hazard.position = Vector2(clamp(x_pos, 100.0, 1052.0), 82.0)
-	hazard.fall_speed = 410.0 * speed_mult
+	hazard.fall_speed = 500.0 * speed_mult
 	hazard.add_to_group("hazards")
 	add_child(hazard)
 	
@@ -2425,8 +2437,8 @@ func start_bomb_rain() -> void:
 	else:
 		patterns = [safe_left, safe_right, safe_middle, safe_corners, alternate]
 		
-	var rain_warn_loops: int = 5
-	var rain_pulse_time: float = 0.15
+	var rain_warn_loops: int = 4
+	var rain_pulse_time: float = 0.14
 	
 	for wave in range(patterns.size()):
 		if not game_active or not bomb_wave_active:
@@ -2434,7 +2446,7 @@ func start_bomb_rain() -> void:
 		var cols: Array = patterns[wave]
 		for idx in cols:
 			spawn_hazard_at(slots[idx], 1.0 + (wave * 0.06), rain_warn_loops, rain_pulse_time)
-		await get_tree().create_timer(3.1).timeout
+		await get_tree().create_timer(2.7).timeout
 		
 	if not game_active or not bomb_wave_active:
 		return
