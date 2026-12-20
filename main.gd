@@ -2496,34 +2496,31 @@ func show_welcome_screen() -> void:
 	
 	welcome_overlay = Control.new()
 	welcome_overlay.name = "WelcomeOverlay"
-	welcome_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	welcome_overlay.size = vp
 	welcome_overlay.z_index= 80
 	welcome_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	$ShopLayer.add_child(welcome_overlay)
+	welcome_overlay.position = Vector2.ZERO
+	welcome_overlay.size = vp
+	
 	
 	#dark backdrop
 	var bg = ColorRect.new()
 	bg.color = Color(0.05, 0.06, 0.09, 0.88)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	welcome_overlay.add_child(bg)
-	
-	#Center content stack
-	var center = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	welcome_overlay.add_child(bg)
+	bg.position = Vector2.ZERO
+	bg.size = vp
 	
 	#Center content
-	var center1 = CenterContainer.new()
-	center1.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center1.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	welcome_overlay.add_child(center1)
+	var center = CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	welcome_overlay.add_child(center)
+	center.position = Vector2.ZERO
+	center.size = vp
 	
 	var vbox = VBoxContainer.new()
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_contant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 10)
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(vbox)
 	
@@ -2533,6 +2530,7 @@ func show_welcome_screen() -> void:
 	if custom_font:
 		small_lbl.add_theme_font_override("font", custom_font)
 	small_lbl.add_theme_font_size_override("font_size", 22)
+	small_lbl.add_theme_color_override("font_color", Color("#C9D2E3"))
 	small_lbl.modulate.a = 0.0
 	vbox.add_child(small_lbl)
 	
@@ -2577,7 +2575,51 @@ func show_welcome_screen() -> void:
 	#intro
 	await get_tree().process_frame
 	title_lbl.pivot_offset = title_lbl.size*0.5
-	title_lbl.scale = Vector2(0.85, 0.85)
+	title_lbl.scale = Vector2(0.92, 0.92)
+	
+	var enter = create_tween().set_parallel(true)
+	enter.tween_property(small_lbl, "modulate:a", 1.0, 0.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).set_delay(0.15)
+	enter.tween_property(title_lbl, "modulate:a", 1.0, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).set_delay(0.35)
+	enter.tween_property(title_lbl, "scale", Vector2.ONE, 1.0).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT).set_delay(0.35)
+	enter.tween_property(accent_bar, "custom_minimum_size:x", 320.0, 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.65)
+	enter.tween_property(prompt_lbl, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).set_delay(1.2)
+	await enter.finished
+	
+	if not welcome_active or welcome_dismissing or not is_instance_valid(prompt_lbl):
+		return
+		
+	var pulse = create_tween().set_loops()
+	pulse.tween_property(prompt_lbl, "modulate:a", 0.3, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	pulse.tween_property(prompt_lbl, "modulate:a", 1.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+func dismiss_welcome_screen() -> void:
+	if welcome_dismissing:
+		return
+	welcome_dismissing = true
+	play_sfx(sfx_switch_1, 0.72, 0.76, -3.0)
+	if menu_bg_player and not menu_bg_player.playing:
+		menu_bg_player.play()
+		apply_music_volume()
+		
+	$StartScreen/VBoxContainer.visible = true
+	$StartScreen/CornerButtons.visible = true
+	$ShopLayer/BankPill.visible = true
+	
+	if welcome_overlay and is_instance_valid(welcome_overlay):
+		welcome_overlay.pivot_offset = welcome_overlay.size * 0.5
+		var out = create_tween().set_parallel(true)
+		out.tween_property(welcome_overlay, "modulate:a", 0.0, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		out.tween_property(welcome_overlay, "scale", Vector2(1.06, 1.06), 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await out.finished
+		if is_instance_valid(welcome_overlay):
+			welcome_overlay.queue_free()
+	
+	welcome_active = false
+	welcome_dismissing = false
+	
+	if debug_force_tutorial or not tutorial_done:
+		await get_tree().create_timer(0.25).timeout
+		start_tutorial()
+	
 	
 	
 	
