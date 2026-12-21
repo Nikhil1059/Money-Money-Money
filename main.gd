@@ -9,6 +9,7 @@ var rush_timer: float = 10.0
 var intro_bill_timer: float = 0.0
 var cursor_arrow: ImageTexture
 var cursor_click: ImageTexture
+var welcome_pulse_tween: Tween
 
 var tex_heart_sheet = preload("res://UI/WH0Mou.png")
 var tex_heart_full:= AtlasTexture.new()
@@ -254,9 +255,11 @@ func begin_normal_run() -> void:
 func _process(delta: float) -> void:
 	
 	if $StartScreen.visible:
+		if welcome_active or (tut_overlay and is_instance_valid(tut_overlay)):
+			return
 		intro_bill_timer -= delta
 		if intro_bill_timer <= 0.0:
-			intro_bill_timer = 0.16
+			intro_bill_timer = 0.28
 			var demo_bill = taiyaki_scene.instantiate()
 			demo_bill.position= Vector2(randf_range(60.0, 1092.0), -50)
 			demo_bill.add_to_group("demo_bills")
@@ -1442,6 +1445,7 @@ func make_tut_icon_box(custom_font: Font, label_text: String, sub_text: String, 
 		var sub = Label.new()
 		sub.text = sub_text
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.custom_minimum_size = Vector2(106, 0)
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if custom_font:
 			sub.add_theme_font_override("font", custom_font)
@@ -1554,7 +1558,7 @@ func start_tutorial() -> void:
 	visual_row.add_child(make_tut_icon_box(custom_font, "+$1 BILL", "Miss = -", Color("#5CFF7A"), func(stage: Control):
 		var temp_bill = taiyaki_scene.instantiate()
 		var bill_tex: Texture2D = temp_bill.get_node("Sprite2D").texture
-		temp_bill.queue_free()
+		temp_bill.free()
 		var tr = TextureRect.new()
 		tr.texture = bill_tex
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1632,7 +1636,7 @@ func start_tutorial() -> void:
 		var temp_thief = thief_scene.instantiate()
 		var sf: SpriteFrames = temp_thief.get_node("AnimatedSprite2D").sprite_frames
 		var tex: Texture2D = sf.get_frame_texture("Run", 0) if sf and sf.has_animation("Run") else null
-		temp_thief.queue_free()
+		temp_thief.free()
 		if tex:
 			var tr = TextureRect.new()
 			tr.texture = tex
@@ -1655,8 +1659,9 @@ func start_tutorial() -> void:
 	
 	var body_lbl = RichTextLabel.new()
 	body_lbl.bbcode_enabled = true
-	body_lbl.fit_content = true
+	body_lbl.fit_content = false
 	body_lbl.scroll_active = false
+	body_lbl.custom_minimum_size = Vector2(610, 68)
 	if custom_font:
 		body_lbl.add_theme_font_override("normal_font", custom_font)
 	body_lbl.add_theme_font_size_override("normal_font_size", 18)
@@ -1688,7 +1693,7 @@ func start_tutorial() -> void:
 		{
 			"title": "CATCH CASH, DODGE DANGER",
 			"show_visuals": true,
-			"body": "Catch the falling money to fill your wallet. Let a bill go wasted to the ground or let a bomb land on you, you lose a heart! Maybe you can get one later 👀",
+			"body": "Catch the falling money to fill your wallet. Let a bill go wasted to the ground or let a bomb land on you, you lose a heart! Maybe you can get one later hmmm",
 			"target": null,
 			"pad_left": 0.0,
 			"card_pos": Vector2((vp.x - 660) * 0.5, (vp.y - 330) * 0.5)
@@ -1772,6 +1777,8 @@ func start_tutorial() -> void:
 		
 	var finish_tutorial = func():
 		play_sfx(sfx_switch_1, 1.02, 1.08, 0.0)
+		if ring_tween and ring_tween.is_valid():
+			ring_tween.kill()
 		if tut_overlay and is_instance_valid(tut_overlay):
 			tut_overlay.queue_free()
 			
@@ -2588,9 +2595,9 @@ func show_welcome_screen() -> void:
 	if not welcome_active or welcome_dismissing or not is_instance_valid(prompt_lbl):
 		return
 		
-	var pulse = create_tween().set_loops()
-	pulse.tween_property(prompt_lbl, "modulate:a", 0.3, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	pulse.tween_property(prompt_lbl, "modulate:a", 1.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	welcome_pulse_tween = create_tween().set_loops()
+	welcome_pulse_tween.tween_property(prompt_lbl, "modulate:a", 0.3, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	welcome_pulse_tween.tween_property(prompt_lbl, "modulate:a", 1.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 func dismiss_welcome_screen() -> void:
 	if welcome_dismissing:
 		return
@@ -2610,6 +2617,8 @@ func dismiss_welcome_screen() -> void:
 		out.tween_property(welcome_overlay, "modulate:a", 0.0, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		out.tween_property(welcome_overlay, "scale", Vector2(1.06, 1.06), 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		await out.finished
+		if welcome_pulse_tween and welcome_pulse_tween.is_valid():
+			welcome_pulse_tween.kill()
 		if is_instance_valid(welcome_overlay):
 			welcome_overlay.queue_free()
 	
