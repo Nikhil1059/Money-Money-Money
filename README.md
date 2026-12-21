@@ -1,4 +1,4 @@
-This is basically a fast paced(kinda) arcade style game where there are cash falling from the sky and you gotta catch the cash and avoid dangers.<br> Tbh I made this project by mistake. I was following the catyaki tutorial and just went on polishing it and it became this. I made the music and sound effects myself using beepbox so im proud of that though i use the assets from kenny.
+This is basically a fast paced(kinda) arcade style game where there are cash falling from the sky and you gotta catch the cash and avoid dangers.<br> Tbh I made this project by mistake. I was following the catyaki tutorial and just went on polishing it and it became this. I made the music and sound effects myself using beepbox so im proud of that though I used the assets from kenny.
 ***
 **Controls:**
 Move: A/D or <- / ->
@@ -7,7 +7,7 @@ Move: A/D or <- / ->
 <br>Sprint: Hold SHIFT
 <br>Pause: ESC
 
-<br> To play it just run it on itch.io. You can als0 run it locally in godot if you just downlaod the code files and open the project in godot and run it.
+<br> To play it just run it on itch.io(https://nikks1059.itch.io/money). You can also run it locally in godot if you just download the code files and open the project in godot and run it.
 
 **Some Gameplay:**
 
