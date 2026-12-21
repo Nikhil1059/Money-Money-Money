@@ -11,3 +11,7 @@ Move: A/D or <- / ->
 
 **Some Gameplay:**
 
+<br> <img src="UI/1.png" alt="The Intro Screen" width="50%" />
+<br> <img src="UI/2.png" alt="The Start Screen" width="50%" />
+<br> <img src="UI/3.png" alt="In Game" width="50%" />
+<br> <img src="UI/4.png" alt="The Shop" width="50%" />
