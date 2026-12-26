@@ -17,4 +17,4 @@ Move: A/D or <- / ->
 <br> <img src="UI/4.png" alt="The Shop" width="50%" />
 
 **Ai Usage:**
-<br>Also I forgot to mention I took help of gemini for code. I didnt copy paste anything but I asked it for syntaxs as i dont know gd script at all and ofcoarse I still wrote the entire code by hand by understanding what gemini explained me.
+<br>Also I forgot to mention I took help of gemini for code. I didnt copy paste anything but I asked it for a bit of help as I dont know gd script at all and ofcoarse I still wrote the entire code by hand by understanding what gemini explained me.
